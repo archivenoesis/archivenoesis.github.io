@@ -162,6 +162,14 @@ footer a:first-of-type{margin-left:auto}
 @media(max-width:520px){#outside{top:calc(max(14px,env(safe-area-inset-top)) + 64px);min-height:42px;font-size:.9rem}#hud{max-width:98vw}}
 @media(max-height:460px){#loading img{display:none}#arrival{bottom:6px;padding:1px 8px}}
 /* The transparent door control follows the projection of the actual doors. */
+#skyTime{position:absolute;width:48px;height:48px;transform:translate(-50%,-50%);border-radius:50%;touch-action:none;cursor:grab;user-select:none}
+#skyTime.held{cursor:grabbing}
+#skyTime.eclipsed:before{content:"";position:absolute;inset:8px;border-radius:50%;border:1px solid #efd297;background:linear-gradient(#fff2ba,#fff2ba) center 6px/2px 10px no-repeat,linear-gradient(45deg,transparent 45%,#fff2ba 46% 56%,transparent 57%) 15px 15px/7px 7px no-repeat,#101c33e6}
+#skyTime:is(:hover,:focus-visible,.held){outline:1px solid #fff6d7;box-shadow:0 0 0 1px #23314466}
+#skyTime span{display:none;position:absolute;top:55px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;color:#ffe8be;background:#0a1122e8;border:1px solid #ccb07a88;border-radius:4px;padding:6px 10px;font:14px Georgia,serif;font-variant-numeric:tabular-nums}
+#skyTime:is(:hover,:focus-visible,.held,.preview) span{display:block}
+#timeArc{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fff1c4cf;stroke-dasharray:3 6;filter:drop-shadow(0 1px 1px #162d51);pointer-events:none;display:none}
+#skyTime:not([hidden]):is(:hover,:focus-visible,.held)+#timeArc{display:block}
 #doors{position:absolute;transform:translate(-50%,-50%);touch-action:none;display:block;border-radius:3px;box-shadow:0 0 22px #ffbc6540;background:radial-gradient(ellipse,#ffbf472e,transparent 72%)}
 #doors:before,#doors:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);width:12px;height:12px;border:1px solid #ffe29c;box-shadow:0 0 10px #ffad4a;background:#230e08a1}
 #doors:after{width:4px;height:4px;background:#fff1c9;border:0;animation:glimmer 2.4s ease-in-out infinite}

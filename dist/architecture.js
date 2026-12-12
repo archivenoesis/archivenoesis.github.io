@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js'
-import {causeway,observatory,clerestory,boughs,atlasDesk} from './craft.js'
+import {atmosphere,daylight} from './daylight.js'
+import {causeway,loosePages,observatory,clerestory,boughs,atlasDesk} from './craft.js'
 
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
 const tau=2*pi
@@ -145,7 +146,7 @@ export function architecture(scene,renderer,wake){
  seed=241
  const sun=new T.DirectionalLight(0xffdbac,1.36)
  sun.position.set(-32,39,26)
- // Only the static exterior casts into this cached map.
+ // Only the static exterior casts into the sun's cached map.
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -160,15 +161,18 @@ export function architecture(scene,renderer,wake){
  const outside=new T.Group(), room=new T.Group()
  scene.add(outside,room)
  const sky=paint(2048,1024,c=>{
-  const g=c.createLinearGradient(0,0,0,1024)
-  ;['#111729','#495678','#e6b287','#364472','#080d22'].forEach((s,i)=>g.addColorStop([0,.39,.48,.57,1][i],s))
-  c.fillStyle=g;c.fillRect(0,0,2048,1024)
+  // Add the stars and cloud masks independently so the daytime clouds
+  // have no holes where the night sky contains bright stars.
+  c.fillStyle='#000';c.fillRect(0,0,2048,1024)
   for(let i=0;i<5000;i++){
-   c.fillStyle=i%6?"#bedafa77":"#fff5cd";const size=.35+rand()**6*1.28
+   c.fillStyle=i%6?'#0000ff88':'#0000ff';const size=.35+rand()**6*1.28
    c.fillRect(rand()*2048,rand()*492,size,size)
   }
  })
- const heavensSphere=new T.Mesh(own(new T.SphereGeometry(195,48,32)),own(new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false})))
+ sky.colorSpace=T.NoColorSpace
+ const heavensSphere=new T.Mesh(own(new T.SphereGeometry(195,48,32)),own(atmosphere(sky,grain)))
+ // Draw after opaque geometry so the hall can occlude the sky cheaply.
+ heavensSphere.renderOrder=1
  scene.add(heavensSphere)
  scene.fog=new T.FogExp2(0x63657d,.011)
  const clouds=new T.Group()
@@ -177,7 +181,6 @@ export function architecture(scene,renderer,wake){
   g.addColorStop(0,'#fffdf6');g.addColorStop(.58,'#fffcf3ba');g.addColorStop(1,'#f7fbff00')
   c.fillStyle=g;c.fillRect(0,0,128,128)
  })
- const vaporMat=own(new T.SpriteMaterial({map:vapor,depthWrite:false,opacity:.32}))
  // Shape cloud banks at several scales, then light the upper edges at sunset.
  const bank=paint(512,192,(c,w,h)=>{
   const field=new Float32Array(w*h)
@@ -199,9 +202,9 @@ export function architecture(scene,renderer,wake){
   }
   c.putImageData(image,0,0)
  })
- const bankMat=own(new T.SpriteMaterial({map:bank,depthWrite:false,opacity:.76}))
  // Faint high clouds and a distant lower deck keep depth in steep orbit views.
  const haze=sky.image.getContext('2d')
+ haze.globalCompositeOperation='lighter'
  for(let i=0;i<125;i++){
   const x=rand()*2048,y=i<54?360+rand()*131:545+rand()*285
   const w=88+rand()*365,h=i<54?9+rand()*28:60+rand()*123
@@ -241,6 +244,7 @@ export function architecture(scene,renderer,wake){
     material.onBeforeCompile=billboard
    }
    material.forceSinglePass=true
+   if(source===amberGlow)lanterns.push(material)
    const batch=own(new T.InstancedMesh(plane,material,lights.length))
    lights.forEach((light,i)=>{
     light.updateMatrix();batch.setMatrixAt(i,light.matrix)
@@ -261,16 +265,6 @@ export function architecture(scene,renderer,wake){
   puffs.forEach((p,i)=>bankMesh.setMatrixAt(i,puffMatrix.makeScale(p.w,p.h,1).setPosition(p.x,p.y,p.z)))
   bankMesh.instanceMatrix.needsUpdate=true
  }
- const crescent=paint(512,512,c=>{
-  const halo=c.createRadialGradient(256,256,40,256,256,256)
-  halo.addColorStop(0,'#fff3d65c');halo.addColorStop(.42,'#fbeeb920');halo.addColorStop(1,'#ebdfbc00')
-  c.fillStyle=halo;c.fillRect(0,0,512,512)
-  c.fillStyle='#fff5d4';c.beginPath()
-  c.arc(256,256,82,.25*pi,1.5*pi)
-  c.arc(299,238,77.3,4.12,1.376,true);c.fill()
- })
- const moonrise=new T.Sprite(own(new T.SpriteMaterial({map:crescent,fog:false,depthWrite:false})))
- moonrise.position.set(-42,26,-35);moonrise.scale.setScalar(27);outside.add(moonrise)
  // Give the landscape a stable seed independent of cloud and star detail.
  seed=144334454
  outside.add(clouds)
@@ -363,7 +357,17 @@ export function architecture(scene,renderer,wake){
  // follows the stairs so the landing stays clear throughout the approach.
  const cliffPalette=[0x303951,0x51576d,0x666a7c,0x394962,0x77655f]
  const fingers=own(new T.CylinderGeometry(.54,.06,1,6))
+ // Share the crest profile between the rock and the water. Leave a
+ // shallow notch under each spillway, including the overhanging strata.
+ const riverX=9.55
+ const crest=x=>15.68-.23*(Math.abs(x)-riverX)+.11*Math.sin(x*3.6)
+ const channel=x=>1-T.MathUtils.smoothstep(Math.abs(Math.abs(x)-riverX),1.65,3.15)
  function island(x,y,z,w,d,depth,count){
+  function shore(u,v,level){
+   if(count<=40||v<10)return v
+   const edge=crest(u)-.27-level
+   return T.MathUtils.lerp(v,level?Math.min(v,edge):edge,channel(u))
+  }
   const ring=[]
   for(let i=0;i<count;i++){
    const a=tau*i/count,r=.94+.06*Math.sin(5*a)+rand()*.05
@@ -377,12 +381,12 @@ export function architecture(scene,renderer,wake){
    const rgb=new T.Color(color).toArray()
    tones.push(...rgb,...rgb,...rgb)
   }
-  let last=ring.map(([u,v])=>[u,0,v])
+  let last=ring.map(([u,v])=>[u,0,shore(u,v,0)])
   for(let i=0;i<count;i++)triangle([0,0,0],last[i],last[(i+1)%count],0x344f44)
   for(const [scale,level] of [[1.02,.067],[.91,.27],[.65,.46],[.37,.73],[.06,.96],[0,1]]){
    const next=ring.map(([u,v])=>{
     const r=scale*(.95+rand()*.09)
-    return [u*r,-level*depth*(scale?.85+rand()*.28:1),v*r]
+    return [u*r,-level*depth*(scale?.85+rand()*.28:1),shore(u*r,v*r,level)]
    })
    for(let i=0;i<count;i++){
     const j=(i+1)%count,color=cliffPalette[Math.floor(rand()*cliffPalette.length)]
@@ -398,8 +402,9 @@ export function architecture(scene,renderer,wake){
   cliff.position.set(x,y,z);outside.add(cliff)
   for(const [u,v] of ring){
    const h=depth*(.11+rand()*.27),size=w*(.05+rand()*.085)
-   shape(fingers,cliffPalette[Math.floor(rand()*5)],x+u,y-h/2-.08,z+v,size,h,size,0,rand()*pi,-u/w*.41)
-   shape(rock,0x345648,x+u,y-.035,z+v,size,.25+rand()*.45,size,0,rand()*tau)
+   const bank=shore(u,v,0)-(count>40&&v>10?channel(u)*size*.55:0)
+   shape(fingers,cliffPalette[Math.floor(rand()*5)],x+u,y-h/2-.08,z+bank,size,h,size,0,rand()*pi,-u/w*.41)
+   shape(rock,0x345648,x+u,y-.035,z+bank,size,.25+rand()*.45,size,0,rand()*tau)
   }
  }
  island(0,-.56,0,21.4,16.6,15,106)
@@ -417,8 +422,9 @@ export function architecture(scene,renderer,wake){
    const a=rand()*1.62,r=.74+rand()*.19
    const x=s*21*r*Math.cos(a),z=16*r*Math.sin(a)
    if(Math.abs(x)<4)continue
-   shape(rock,foliage[i%5],x,-.24,z,1+rand()*2,rand()*1.55,1.9,0,a)
-   if(i%5===0)shape(ball,0xffe6ab,x,.58,z,.075,.075,.075)
+   const bankZ=Math.min(z,15.05-3.5*channel(x))
+   shape(rock,foliage[i%5],x,-.24,bankZ,1+rand()*2,rand()*1.55,1.9,0,a)
+   if(i%5===0)shape(ball,0xffe6ab,x,.58,bankZ,.075,.075,.075)
   }
   // Arcaded promenades and copper-roofed belvederes flank the library.
   const arch=own(new T.TorusGeometry(1,.075,6,20,pi))
@@ -444,53 +450,91 @@ export function architecture(scene,renderer,wake){
    for(let j=0;j<6;j++)cypress(px+(rand()-.5)*r,py,pz+(rand()-.5)*r,1.5+rand()*3)
   }
  }
- // Fine, windblown streams fade into mist beneath the cliffs.
+ // One continuous surface per cascade, from the stream bed through
+ // the curved lip to the spray. Its second UV is travel time in seconds.
  const flow={value:0}
  const falls=own(new T.ShaderMaterial({
-  transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
-  uniforms:{clock:flow},
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{clock:flow,grain:{value:grain},riverX:{value:riverX},tint:{value:new T.Vector3()}},
   vertexShader:`
    varying vec2 v;
    uniform float clock;
    void main(){
     v=uv;
-    float t=1.-uv.y;
     vec3 p=position;
-    p.z+=sqrt(t)*.22;
-    p.x+=t*t*(.5+.13*sin(clock+t*6.));
+    float t=max(0.,v.y);
+    p.x+=t*t*(.28+.11*sin(clock*.73-t*1.8));
+    p.z+=.045*t*sin(v.x*8.+t*3.-clock*2.);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
   fragmentShader:`
    varying vec2 v;
    uniform float clock;
+   uniform float riverX;
+   uniform vec3 tint;
+   uniform sampler2D grain;
    void main(){
-    float t=1.-v.y;
-    float x=v.x+.015*sin(9.*t+clock)+.02*sin(24.*t-clock)*t;
-    float f=sin(23.*x+sin(5.*t+clock))*.6+sin(57.*x+sqrt(t)*3.-clock)*.4;
-    float a=(.37+.13*f+.065*sin(sqrt(t)*54.-clock*7.+x*12.));
-    a*=smoothstep(0.,.13,min(x,1.-x))*(1.-smoothstep(.18,1.,t));
-    gl_FragColor=vec4(.54,.84,1.,a);
+    float t=v.y, drop=max(0.,t);
+    vec2 st=vec2(v.x,t-clock);
+    float eddy=texture2D(grain,st*vec2(.31,.21)).r-.5;
+    float x=v.x+eddy*(.09+.19*drop);
+    float fine=texture2D(grain,vec2(x*.93,st.y*.37)).r;
+    float run=texture2D(grain,vec2(x*.43,st.y*.13)).r;
+    // Flow divides around a projecting stone, then frays into spray.
+    float right=step(0.,v.x);
+    float across=v.x-sign(v.x)*riverX;
+    float split=abs(x-sign(v.x)*riverX-mix(.68,-.31,right)+drop*(.08-right*.22));
+    float gap=smoothstep(.045,.21,split+drop*.14);
+    float channel=mix(1.,gap,smoothstep(-.45,0.,t));
+    float bank=abs(across)+eddy*(.22+.61*drop)+right*.23;
+    float edge=1.-smoothstep(1.04,1.44,bank);
+    float volume=mix(.86,.58,right)+.65*(run-.5)-.24*abs(across);
+    float veil=1.-smoothstep(.45+volume,1.35+volume,drop+.62*(.5-fine));
+    float foam=smoothstep(.42,.73,fine+eddy*.36+.19*(1.-gap));
+    float crest=1.-smoothstep(0.,.49,abs(t+.04));
+    float froth=foam*(.45+.55*crest)+crest*.26;
+    vec3 deep=mix(vec3(.10,.34,.36),vec3(.28,.60,.73),smoothstep(-.45,.25,t));
+    vec3 water=mix(deep,vec3(.91,.99,1.),clamp(froth+.46*(run-.26),0.,1.));
+    float spray=smoothstep(.28,1.6,drop)*(1.-smoothstep(.22,.53,run+.22*eddy));
+    float alpha=edge*channel*veil*(1.-spray*.91)*smoothstep(-1.68,-1.24,t)*(1.-smoothstep(2.,2.5,t));
+    gl_FragColor=vec4(water*tint,alpha*clamp(.71+froth*.46-drop*.17,.15,.98));
    }`
  }))
- const curtain=own(new T.PlaneGeometry(1,1,6,36))
+ const spray=own(new T.SpriteMaterial({map:vapor,depthWrite:false,opacity:.14}))
  for(const s of [-1,1]){
-  const x=s*9.55,z=15.7
-  for(const j of [-1,0,1]){
-   const stream=new T.Mesh(curtain,falls)
-   const h=j?12:17
-   stream.scale.set(j?.44:1.27,h,5);stream.position.set(x+j*1.02,-h/2-.24,z-j*.15*s)
-   outside.add(stream)
+  const x=s*riverX,z=crest(x)
+  const sheet=own(new T.PlaneGeometry(1,1,44,60))
+  const {position,uv}=sheet.attributes
+  for(let i=0;i<position.count;i++){
+   const offset=(uv.getX(i)-.5)*2.9,u=x+offset
+   const t=(1-uv.getY(i))*4.2-1.68,fall=Math.max(0,t)
+   const drift=.14*Math.sin(u*4.2)+.08*Math.sin(u*9.3)
+   const speed=1.96+drift
+   const gather=.23*(1-Math.exp(-fall*4))
+   position.setXYZ(i,u+fall*(.08*offset+drift*.64)-gather*offset,
+    -.18-t*.065-4.9*fall*fall+.025*Math.cos(u*8+t*5),
+    crest(u)+speed*t)
+   uv.setXY(i,u,t)
   }
-  shape(rock,0x3c6968,x,-.48,z-1.03,4,.61,3.2)
-  // Splash and broken foam at the lip conceal the joins of the streams.
-  for(let i=0;i<46;i++){
-   const u=i/45,v=Math.sin(i*39.21)
-   shape(rock,i%3?0x8cafba:0x5e8d98,x+2.49*(u-.5),-.25+.042*v,z-.08+.14*Math.cos(i*2.4),.21,.13+.05*v,.29)
-   if(i%2===0)shape(rock,0x475249,x+(i%4?1:-1)*(1.36+.22*v),-.17+.09*v,z-1.63*u,.71,.39,.66,0,i)
+  outside.add(new T.Mesh(sheet,falls))
+  // Mossy shoulders and a dark stone visible through the fork in the water.
+  for(const side of [-1,1])for(let j=0;j<9;j++){
+   const u=x+side*((s<0?1.48:1.28)+.13*Math.sin(j*3.7+s)),v=crest(u)-j*.42
+   const r=.83+.26*Math.cos(j*1.4+side)
+   shape(rock,j%3?0x3b5048:0x535655,u,-.36+.09*Math.sin(j*5),v,r,.64*r,.99,.18,j)
+   shape(rock,0x3c4149,u,-.83,v-.21,r*1.2,1.2,1.14,0,j)
+   if(j>2)shape(rock,foliage[j%5],u,.02,v,r*1.13,r*.72,1,0,j)
   }
+  // The spring emerges below a moss-covered shelf beside the terrace.
+  for(let j=0;j<6;j++){
+   const u=x+(j-2.5)*.48
+   shape(rock,foliage[j%5],u,.04,13.43+.13*Math.sin(j*4+s),1.17,.45+.21*Math.cos(j+s),1.21,0,j)
+  }
+  const fork=x+(s<0?.68:-.31)
+  shape(rock,0x46514c,fork,-.34,crest(fork)-.14,.45,.6,.75,.22,s)
   for(let j=0;j<8;j++){
-   const mist=new T.Sprite(j%2?bankMat:vaporMat)
-   mist.position.set(x+rand()*2-1,-10-rand()*5,z+1)
+   const mist=new T.Sprite(spray)
+   mist.position.set(x+rand()*3,-(s<0?9:6)-rand()*6,z+3)
    mist.scale.set(3+rand()*3,1+rand()*3,1);outside.add(mist)
   }
  }
@@ -589,10 +633,14 @@ export function architecture(scene,renderer,wake){
   for(const y of [310,646])letter(c,'✦',128,y,52,100)
  })
  const amberGlow=own(new T.SpriteMaterial({map:vapor,depthWrite:false,blending:T.AdditiveBlending,color:0xffaa48,opacity:.26}))
+ const lanterns=[amberGlow]
+ const porch=new T.PointLight(0xffb05c,0,10,2)
+ porch.position.set(0,3.9,12.7);outside.add(porch)
  function warm(x,y,z,diameter,parent=outside){
   const glow=new T.Sprite(amberGlow);glow.position.set(x,y,z);glow.scale.setScalar(diameter);parent.add(glow)
  }
  const floatRuins=causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,stone,blue,gold,warm})
+ const turnPages=loosePages({outside,own,paint})
  const fret=own(new T.TorusGeometry(1,.044,6,32,pi))
  const ember=0xffe6ab
  for(const s of [-1,1]){
@@ -668,7 +716,7 @@ export function architecture(scene,renderer,wake){
   }
   for(let i=0;i<95;i++){
    const x=s*(3.84+rand()*12.3),z=Math.sqrt(1-(x/21.4)**2)*15.45
-   if(Math.abs(Math.abs(x)-9.55)<1.42)continue
+   if(Math.abs(Math.abs(x)-riverX)<1.42)continue
    const length=2+Math.floor(rand()**2*14)
    for(let j=0;j<length;j++){
     const u=x+.105*Math.sin(i+j*.72),v=z+.12*Math.sin(i)+j*.054
@@ -679,8 +727,9 @@ export function architecture(scene,renderer,wake){
   for(let i=0;i<18;i++){
    const x=s*(4.18+rand()*6.1),z=13.63+rand()*.73
    for(let j=0;j<6;j++){
-    const px=x+rand()*.4,h=.12+rand()*.56
-    shape(rock,0x455c44,px,h/2,z,.11,h*1.8,.11,.12,0,rand()-.5)
+    const px=x+rand()*.4,h=.12+rand()*.56,tilt=rand()-.5
+    if(Math.abs(Math.abs(px)-riverX)<1.34)continue
+    shape(rock,0x455c44,px,h/2,z,.11,h*1.8,.11,.12,0,tilt)
     shape(rock,i%2?0xc6a3cf:0xdab48b,px,h,z,.127,.23,.128)
    }
   }
@@ -1404,17 +1453,14 @@ export function architecture(scene,renderer,wake){
   if(preload)return Promise.all(pending)
  }
  const indoorFog=new T.Color(0x152440)
- function animate(time,camera,active,dt,decorative,reduced,orbiting){
+ const illuminate=daylight({renderer,scene,sky:heavensSphere.material,sun,ambient,skyMist,spray,
+  water:falls.uniforms.tint.value,lanterns,porch,indoorFog})
+ function animate(time,camera,active,dt,decorative,reduced,orbiting,clock){
   const z=orbiting?50:camera.position.z
   heavensSphere.position.copy(camera.position)
-  moonrise.position.copy(camera.position).add(tmp.position.set(-67,22,-134))
-  moonrise.scale.setScalar(39)
   effects.visible=decorative
   const inside=1-T.MathUtils.smoothstep(z,9,16)
-  scene.fog.color.set(0x63657d).lerp(indoorFog,inside)
-  scene.fog.density=.004+.025*inside
-  sun.intensity=2.15-inside*1.5
-  ambient.intensity=1.08-inside*.49
+  illuminate(clock,inside)
   if(decorative&&effects.children.length){
    effects.children[0].position.set(Math.sin(time*.24)*.42,Math.sin(time*.31)*.28,0)
   }
@@ -1452,6 +1498,7 @@ export function architecture(scene,renderer,wake){
    }
    arrangeClouds(camera.position)
    floatRuins(reduced?0:time)
+   turnPages(time,camera,decorative||reduced)
   }
   room.visible=z<22
   if(room.visible)turnRings?.(time)

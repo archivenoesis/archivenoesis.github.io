@@ -151,64 +151,114 @@ export function atlasDesk({room,own,paint,print,letter,dial,shape,box,cyl,ball,f
  return book
 }
 
-// Each tread is a pair of stones sharing a fault line. Build bevels, lit
-// fracture lips and rough undersides into a single flight of steps.
+// Fractures run across several treads. Separate the stones along selected
+// sections of the fault, keeping their bevels, inlays and rubble together.
 export function causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,stone,blue,gold,warm}){
  let state=7109
  const random=()=>((state=state*16807%2147483647)/2147483647)
  const material=weather(own(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
  const flights=[]
+ const fragments=[]
  const breaks=[
-  // steps, gap, transverse offset, height, roll
-  [5,0,0,0,0],[4,.82,-.23,.04,.038],[2,1.26,.34,-.14,-.054],
-  [4,1.09,-.13,-.08,-.018],[3,1.49,-.46,.06,.064],[3,1.11,.32,.04,-.046],[3,1.29,-.05,-.12,.032]
+  // Intact landing, sheared runs and isolated remnants. Last two values
+  // are the surviving widths on either side of the centre line.
+  // steps, gap, offset, rise, roll, yaw, left, right
+  [7,0,0,0,0,0,1,1],[3,.55,-.15,.02,.035,-.036,1,.79],
+  [1,1.04,.44,-.24,-.13,.12,.52,.93],[5,1.62,.27,-.11,-.052,.065,.87,1],
+  [2,.79,-.52,-.28,.11,-.09,.97,.42],[4,1.83,-.28,.07,.043,-.14,.84,.96],
+  [1,1.15,.72,-.36,-.17,.19,.36,.72],[1,.72,-.64,-.55,.12,-.12,.65,.31]
+ ]
+ // Side, first tread, length, lateral separation, drop, advance, roll, yaw.
+ // A missing half leaves a bite out of the shorter flights.
+ const fractures=[
+  [[1,5,2,.18,.085,.07,-.065,.035]],
+  [[1,1,2,.49,.26,.17,-.18,-.12]],
+  [[-1,0,1,.87,.39,-.23,.25,.31]],
+  [[-1,0,3,.61,.11,.07,.13,-.16],[-1,3,1],[1,4,1,.48,.46,.13,-.22,.26]],
+  [[1,1,1]],
+  [[1,0,4,.83,.35,-.12,-.14,.19],[-1,3,1,.53,.4,.28,.31,-.27]],
+  [[-1,0,1]],
+  [[1,0,1,1.18,.36,-.27,.38,.42]]
  ]
  let index=0,depth=13.96
- for(const [count,gap,offset,height,tilt] of breaks){
+ for(const [count,gap,offset,height,tilt,yaw,left,right] of breaks){
   depth+=gap
-  const flight=new T.Group(),vertices=[],colors=[]
+  const flight=new T.Group()
   const i=flights.length
   flight.position.set(offset,-index*.184+height,depth)
-  flight.rotation.set(0,tilt*.7,tilt)
-  flights.push({flight,base:flight.position.y,tilt})
+  flight.rotation.set(i?(random()-.5)*.1:0,yaw,tilt)
+  flights.push({flight,base:flight.position.y,tilt,phase:random()*tau,speed:.73/Math.sqrt(count),lift:.19/count**.6})
   outside.add(flight)
-  function tri(a,b,c,tint){
-   vertices.push(...a,...b,...c)
-   const rgb=new T.Color(tint).toArray()
-   colors.push(...rgb,...rgb,...rgb)
-  }
-  function slab(points,x,y,z,tint){
-   const rim=(scale,h)=>points.map(([u,v])=>[x+(u-x)*scale,y+h,z+(v-z)*scale])
-   const rims=[rim(.975,0),rim(1,-.033),rim(.99,-.19),rim(.92,-.255)]
-   for(let k=0;k<points.length;k++){
-    const j=(k+1)%points.length
-    tri([x,y,z],rims[0][k],rims[0][j],tint)
-    tri([x,y-.33,z],rims[3][j],rims[3][k],0x433d38)
-    for(let level=0;level<3;level++){
-     const a=rims[level],b=rims[level+1],color=[0xdccdad,0x938473,0x635648][level]
-     tri(a[k],b[k],b[j],color);tri(a[k],b[j],a[j],color)
-    }
+  const attached={piece:flight,treads:[]}
+  const pieces=fractures[i].map(([side,start,length,gapX,drop,advance,roll,turn])=>{
+   if(gapX===undefined)return null
+   const pivot=new T.Group(),piece=new T.Group()
+   const center=start+(length-1)*.5
+   piece.position.set(-side*1.17,center*.184,-center*.45)
+   pivot.position.copy(piece.position).negate()
+   pivot.position.x+=side*gapX
+   pivot.position.y-=drop
+   pivot.position.z+=advance
+   pivot.rotation.set(roll*.63,turn,roll)
+   pivot.add(piece);flight.add(pivot)
+   fragments.push({pivot,roll,base:pivot.position.y,phase:random()*tau,speed:.42+random()*.39,lift:gapX*.13})
+   return {piece,treads:[]}
+  })
+  let cut=(random()-.5)*.88
+  for(let j=0;j<count;j++,index++){
+   const next=T.MathUtils.clamp(cut+(random()-.5)*.86,-.53,.53)
+   const seam=[cut,cut+random()*.34-.17,next+random()*.38-.19,next]
+   cut=next
+   for(const s of [-1,1]){
+    const part=fractures[i].findIndex(([side,start,length])=>side===s&&j>=start&&j<start+length)
+    const group=part<0?attached:pieces[part]
+    if(group)group.treads.push({s,j,seam,w:2.47+index*.026})
    }
   }
-  for(let j=0;j<count;j++,index++){
-   const z=j*.45,y=-j*.184,w=2.47+index*.026,cut=random()*1.74-.87
-   for(const s of [-1,1]){
-    const edge=w-random()*(i ? .68 : .13)-(i===6&&s<0?j*.58:0),x=s*edge
-    const split=cut+s*(.014+random()*.045)
-    const outline=[[split,z-.22],[split+.13,z-.05],[split-.04,z+.07],[split+.12,z+.22],
-     [s*(edge-.22),z+.22],[x,z+.11],[s*(edge+random()*.1),z-.13],[s*(edge-.09),z-.22]]
+  for(const group of [attached,...pieces])if(group)buildPiece(group)
+  flight.traverse(mesh=>{mesh.userData.floating=true})
+  depth+=count*.45
+
+  function buildPiece({piece,treads}){
+   const vertices=[],colors=[]
+   function tri(a,b,c,tint){
+    vertices.push(...a,...b,...c)
+    const rgb=new T.Color(tint).toArray()
+    colors.push(...rgb,...rgb,...rgb)
+   }
+   function slab(points,x,y,z,tint){
+    const rim=(scale,h)=>points.map(([u,v])=>[x+(u-x)*scale,y+h,z+(v-z)*scale])
+    const rims=[rim(.975,0),rim(1,-.033),rim(.99,-.19),rim(.92,-.255)]
+    for(let k=0;k<points.length;k++){
+     const j=(k+1)%points.length
+     tri([x,y,z],rims[0][k],rims[0][j],tint)
+     tri([x,y-.33,z],rims[3][j],rims[3][k],0x433d38)
+     for(let level=0;level<3;level++){
+      const a=rims[level],b=rims[level+1],color=[0xdccdad,0x938473,0x635648][level]
+      tri(a[k],b[k],b[j],color);tri(a[k],b[j],a[j],color)
+     }
+    }
+   }
+   for(const {s,j,seam,w} of treads){
+    const z=j*.45,y=-j*.184
+    const edge=Math.max(.87,w*(s<0?left:right)-random()*(i ? .38 : .1)-(i&&j===count-1?random()*.51:0)),x=s*edge
+    const split=s*(.011+random()*.024)
+    const outline=[-.22,-.05,.07,.22].map((v,k)=>[split+seam[k],z+v])
+    outline.push([s*(edge-.08-random()*.22),z+.22],[x,z+.04+random()*.13],
+     [s*(edge+random()*.19),z-.13],[s*(edge-.09),z-.22])
     if(s===1)outline.reverse()
-    slab(outline,x*.54,y,z,[0xc6b59a,0xb5aa93,0xcfc2a9,0xbdb09e][Math.floor(random()*4)])
+    const fault=(seam[0]+seam[3])*.5
+    slab(outline,(x+fault)*.5,y,z,[0xc6b59a,0xb5aa93,0xcfc2a9,0xbdb09e][Math.floor(random()*4)])
     for(const u of [1.12,1.21])if(edge>u+.24)box(gold,s*u,y+.006,z,.027,.012,.427)
     if(random()>.32&&edge>1.8)box(0x645a50,s*1.58,y+.005,z,.018,.009,.425)
     if(j===0||random()<.45)shape(rock,0x594d46,x*.85,y-.33,z,.6+random()*.7,.5,.42,.12,random(),.24)
     if(i>0&&j===count-1){
-     for(let k=0;k<4;k++){
-      const u=(k+.45)*edge*.24
-      shape(rock,k%2?0x6e6760:0x484344,s*u,y-.39,z-.07,.81,.35+.29*Math.abs(Math.sin(i+k+s)),.43,.18,.22,.2*k)
+     for(let u=s*fault+.23;u<edge;u+=.31+random()*.41){
+      const h=.28+random()**2*.91
+      shape(rock,random()<.5?0x6e6760:0x484344,s*u,y-.21-h*.29,z-.07,.47+random()*.57,h,.42+random()*.27,.18,random(),random()-.5)
      }
     }
-    if(j!==0||![0,1,3,5].includes(i))continue
+    if(j!==0||!(i===0||i===1&&s<0||i===3&&s>0||i===5&&s<0))continue
     const u=s*(edge-.21)
     box(blue,u,y+.1,z,.56,.34,.56)
     box(stone,u,y+.3,z,.63,.083,.63)
@@ -218,24 +268,24 @@ export function causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,ston
     shape(ball,0xffe6ab,u,y+1.3,z,.29,.58,.29)
     shape(ball,blue,u,y+1.62,z,.5,.25,.5)
     shape(ball,gold,u,y+1.8,z,.085,.24,.085)
-    warm(u,y+1.29,z+.15,1.83,flight)
+    warm(u,y+1.29,z+.15,1.83,piece)
    }
+   const geo=own(new T.BufferGeometry())
+   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   geo.computeVertexNormals()
+   piece.add(new T.Mesh(geo,material))
+   flush(piece)
   }
-  const geo=own(new T.BufferGeometry())
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.computeVertexNormals()
-  flight.add(new T.Mesh(geo,material))
-  flush(flight)
-  flight.traverse(mesh=>{mesh.userData.floating=true})
-  depth+=count*.45
  }
  // A single dynamic instance buffer holds all the levitating scree.
- const chips=own(new T.InstancedMesh(rock,weather(own(new T.MeshLambertMaterial())),168))
+ const chips=own(new T.InstancedMesh(rock,weather(own(new T.MeshLambertMaterial())),86))
  const temp=new T.Object3D()
  const bits=Array.from({length:chips.count},(_,i)=>{
-  const size=.055+random()**3*.68,t=random(),s=i%2?1:-1
-  const x=s*(2.45+random()*(1.15+3.7*t)),y=-t*4.5+(random()-.61)*4.3,z=14.6+15.6*t
+  const size=.055+random()**3*.68
+  const {position:p}=flights[1+Math.floor(random()*(flights.length-1))].flight
+  const s=random()<.68?Math.sign(p.x):-Math.sign(p.x),spread=random()**2
+  const x=p.x+s*(2.7+spread*2.55),y=p.y-.55-random()*.9+spread*(random()-.5)*3,z=p.z-.4+random()*1.46
   chips.setColorAt(i,new T.Color([0x594f47,0x958873,0x746958,0xc6b69e,0x464855][i%5]))
   return {x,y,z,size,phase:random()*tau,speed:.26+random()*.49,aspect:.48+random()*.61}
  })
@@ -247,11 +297,16 @@ export function causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,ston
  return time=>{
   if(last===time)return
   last=time
-  flights.forEach(({flight,base,tilt},i)=>{
+  flights.forEach(({flight,base,tilt,lift,speed,phase},i)=>{
    if(!i)return
-   flight.position.y=base+.106*Math.sin(time*.6+i*1.6)
-   flight.rotation.z=tilt+.014*Math.sin(time*.47+i*1.61)
+   flight.position.y=base+lift*Math.sin(time*speed+phase)
+   flight.rotation.z=tilt+lift*.21*Math.sin(time*speed*.71+phase)
   })
+  for(const {pivot,roll,base,phase,speed,lift} of fragments){
+   const a=time*speed+phase
+   pivot.position.y=base+lift*Math.sin(a)
+   pivot.rotation.z=roll+lift*.37*Math.sin(a*.81)
+  }
   bits.forEach(({x,y,z,size,phase,speed,aspect},i)=>{
    const a=time*speed+phase
    temp.position.set(x+.15*Math.sin(a*.72),y+.43*Math.sin(a),z+.18*Math.cos(a*.75))
@@ -260,6 +315,61 @@ export function causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,ston
    temp.updateMatrix();chips.setMatrixAt(i,temp.matrix)
   })
   chips.instanceMatrix.needsUpdate=true
+ }
+}
+
+// Loose leaves caught in the updrafts either side of the island.
+export function loosePages({outside,own,paint}){
+ const map=paint(192,256,(c,w,h)=>{
+  c.fillStyle='#fff1cd';c.fillRect(0,0,w,h)
+  c.strokeStyle='#ae7540';c.lineWidth=3;c.strokeRect(6,6,w-12,h-12)
+  c.fillStyle='#374567'
+  c.fillRect(67,26,58,6)
+  for(let i=0;i<17;i++){
+   const y=49+i*10
+   for(let j=0;j<(i%6===5?3:6);j++)c.fillRect(24+j*24,y,16+5*Math.sin(i*7+j*3),3)
+  }
+  c.fillRect(89,232,14,3)
+ })
+ const leaves=[
+  // anchor, length, phase, bank
+  [-30,15,18,2.85,.2,-.6],[-23,19,11,2.05,1.7,.81],
+  [-26,-4,21,2.49,4.3,.47],[27,17,17,2.67,3.1,-.54],[32,2,9,2.23,5.2,.79]
+ ].map(([x,y,z,size,phase,bank])=>{
+  const geo=own(new T.PlaneGeometry(.75,1,4,12))
+  geo.attributes.position.setUsage(T.DynamicDrawUsage)
+  geo.boundingSphere=new T.Sphere(new T.Vector3(),.8)
+  const mat=own(new T.MeshLambertMaterial({map,side:T.DoubleSide,transparent:true,emissive:0x655543}))
+  mat.forceSinglePass=true
+  const page=new T.Mesh(geo,mat)
+  page.scale.setScalar(size)
+  page.userData.floating=true
+  outside.add(page)
+  return {page,x,y,z,phase,bank}
+ })
+ const eye=new T.Vector3(),inverse=new T.Quaternion()
+ return (time,camera,enabled)=>{
+  inverse.copy(camera.quaternion).invert()
+  const gust=Math.sin(time*.41)+.38*Math.sin(time*.77)
+  for(const {page,x,y,z,phase,bank} of leaves){
+   page.visible=enabled
+   if(!enabled)continue
+   const a=time*(.22+.018*phase)+phase,b=time*.81+phase
+   page.position.set(x+2.6*Math.sin(a)+gust,y+1.64*Math.cos(a*1.36)+.31*Math.sin(b),z+2*Math.cos(a))
+   // Fade out near the sightline to the doors during orbit and approach.
+   eye.copy(page.position).sub(camera.position).applyQuaternion(inverse)
+   page.material.opacity=T.MathUtils.smoothstep(Math.hypot(eye.x,eye.y)/Math.max(1,-eye.z),.21,.39)
+   if(!page.material.opacity){page.visible=false;continue}
+   page.rotation.set(.24+.66*Math.sin(b*.68),.75*Math.sin(a+gust*.36),bank+.45*Math.cos(b*.57),'YXZ')
+   // A travelling bend reaches the trailing corners a little later.
+   const {position,uv}=page.geometry.attributes
+   for(let i=0;i<position.count;i++){
+    const u=uv.getX(i)-.5,v=uv.getY(i)-.5
+    position.setZ(i,.11*Math.sin(6*v+u-b*1.83)+.29*u*v*Math.cos(b)+.28*v*v)
+   }
+   position.needsUpdate=true
+   page.geometry.computeVertexNormals()
+  }
  }
 }
 

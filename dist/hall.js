@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js'
 import {architecture,bays,savedBay,caseSize,bookPosition} from './architecture.js'
+import {skyClock} from './daylight.js'
 
 function sectionsFor(books){
  const fields=new Map()
@@ -33,6 +34,8 @@ export function enter(api){
  canvas.setAttribute('aria-label','Walk with WASD or arrows. Drag to look, press Enter to inspect or slash to search.')
  on(canvas,'webglcontextlost',()=>api.fail('Graphics context lost'))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.05,210)
+ const frontElevation=.22
+ const clock=skyClock(world,$('hud'),on,wake,reduced,camera,frontElevation)
  const ray=new T.Raycaster(),pointer=new T.Vector2()
  let model,sections=[],page=0,ready=false,phase=0,frame=0,last=0,flight=0,time=0,slow=0
  function wake(){
@@ -46,11 +49,12 @@ export function enter(api){
  let activeUntil=0,fast=0,hoverGrace=0
  function interact(){activeUntil=performance.now()+4000;wake()}
  const exterior=$('outside')
- let orbiting=false,azimuth=0,elevation=.22,zoom=1,returning=null,leaving=false
+ let orbiting=false,azimuth=0,elevation=frontElevation,zoom=1,returning=null,leaving=false
  const radius=()=>T.MathUtils.clamp(38/camera.aspect,62.5,69)
+ const orbitLens=()=>Math.min(1,camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))*radius()/42)
  // Widen the lens for portrait orbit rather than retreat through the satellites.
  function lens(blend){
-  const fit=Math.min(1,camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))*radius()/42)
+  const fit=orbitLens()
   const value=1+(fit-1)*blend
   if(camera.zoom!==value){camera.zoom=value;camera.updateProjectionMatrix()}
  }
@@ -99,14 +103,14 @@ export function enter(api){
   stop();focus();ready=false;leaving=true
   fade=reduced.matches?0:.24
   guide.hidden=stick.hidden=exterior.hidden=true
-  azimuth=0;elevation=.22;zoom=1;flight=1
+  azimuth=0;elevation=frontElevation;zoom=1;flight=1
   wake()
  }
  function faceFront(entering){
   if(!orbiting||!ready)return
   stop();focus();ready=false;guide.hidden=door.hidden=true
   const angle=Math.atan2(Math.sin(azimuth),Math.cos(azimuth))
-  const duration=Math.min(1.3,Math.abs(angle)*.45+Math.abs(elevation-.22)+Math.abs(1-zoom))
+  const duration=Math.min(1.3,Math.abs(angle)*.45+Math.abs(elevation-frontElevation)+Math.abs(1-zoom))
   returning={from:angle,elevation,zoom,t:0,duration,entering}
   wake()
   flight=0
@@ -135,17 +139,19 @@ export function enter(api){
   camera.fov=camera.aspect<.8?76:63
   camera.updateProjectionMatrix()
   if(orbiting)lens(1)
+  clock.resize(orbitLens())
   renderer.setPixelRatio(Math.min(pixelRatio,Math.sqrt(2400000/(innerWidth*innerHeight))))
   renderer.setSize(innerWidth,innerHeight)
   wake()
  }
  function stop(){
+  clock.release()
   keys.clear();drag=pinch=joystick=hover=highlight=null;dx=dy=hoverGrace=0
   stick.firstElementChild.style.transform=''
  }
  function dispose(){
   exterior.hidden=true;$('hall').classList.remove('orbiting')
-  ac.abort();pause();stop()
+  ac.abort();pause();stop();clock.dispose()
   panel.close();content.replaceChildren();world.replaceChildren()
   stick.hidden=guide.hidden=true
   model?.dispose();renderer.dispose();renderer.forceContextLoss()
@@ -493,7 +499,7 @@ export function enter(api){
   canvas.style.cursor=drag?'grabbing':'grab'
   const touch=coarse.matches
   const action=door.hidden?'Face the doors to enter':(touch?'Tap':'Click')+' the doors to enter'
-  const text=action+' · '+(destination?destination.label:touch?'Drag to orbit · Pinch to zoom':'Drag to orbit · Scroll to zoom')
+  const text=action+' · '+(destination?destination.label:(touch?'Drag to orbit · Pinch to zoom':'Drag to orbit · Scroll to zoom')+' · Drag the sun or moon to change time')
   if(guide.textContent!==text)guide.textContent=text
  }
  function walk(dt){
@@ -520,11 +526,11 @@ export function enter(api){
  }
  function fly(){
   const t=flight*flight*(3-2*flight)
-  const distance=radius()*Math.cos(.22)
+  const distance=radius()*Math.cos(frontElevation)
   const z=6.35+(distance-6.35)*(1-t)**1.5
   const u=T.MathUtils.smoothstep(z,14,distance)
   lens(u)
-  camera.position.set(0,1.65+u*(.35+radius()*Math.sin(.22)),z)
+  camera.position.set(0,1.65+u*(.35+radius()*Math.sin(frontElevation)),z)
   camera.lookAt(0,1.65+u*.35+1.185*(1-T.MathUtils.smoothstep(z,6.35,13)),Math.min(z-6,10)*(1-u))
  }
  function progress(n,label){
@@ -575,7 +581,7 @@ export function enter(api){
     }else if(returning){
      returning.t+=reduced.matches||returning.duration<.04?1:dt/returning.duration
      const f=1-T.MathUtils.smoothstep(returning.t,0,1)
-     azimuth=returning.from*f;elevation=.22+(returning.elevation-.22)*f;zoom=1+(returning.zoom-1)*f
+     azimuth=returning.from*f;elevation=frontElevation+(returning.elevation-frontElevation)*f;zoom=1+(returning.zoom-1)*f
      orbitView()
      if(!f){
       if(!returning.entering)outsideView()
@@ -612,8 +618,9 @@ export function enter(api){
    }
    if($('home').disabled===ready){
     for(const button of $('hud').querySelectorAll('button'))button.disabled=!ready
+    if(ready&&orbiting)clock.resize(orbitLens())
    }
-   model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches,orbiting)
+   model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches,orbiting,clock.sample(now,ready&&orbiting))
    if(ready&&!orbiting)model.nearby(camera,artURL)
    model.reflect(renderer,camera,effects&&!orbiting&&camera.position.z<9,time)
    renderer.render(scene,camera)

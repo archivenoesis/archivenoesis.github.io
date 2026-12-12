@@ -27,6 +27,8 @@ Keep the Lite and Full radio buttons independent of grid/list. Use Lite by defau
 
 Use original architecture, materials and ambient details. Suggested touches include moving clouds below the island, daylight across balconies, subtle dust in shafts of light and a book easing out of its shelf. Prioritize spatial clarity, readable text and smooth interaction. The library should still work with every decorative effect disabled.
 
+The lazy Full module dist/daylight.js controls the exterior sky, shadows and time preview. Follow the device clock without requesting location. Keep the sun and moon draggable with touch and mouse, with keyboard access and automatic return to local time. Preview gestures must leave the orbit and doors alone. Keep the indoor lighting stable and clear the reduced-motion clock timer when leaving Full.
+
 ### Controls and performance
 
 - Desktop should support WASD or arrows, mouse look or drag, click or keyboard selection, and Escape to close panels or release pointer lock. Only capture the pointer after a user gesture. Suspend movement while typing or using dialogs.
