@@ -1,1 +1,1 @@
-const ownerURL = '' // Optional. Paste the HTTPS Worker origin between the quotes.
+const ownerURL = 'https://archivenoesis-owner.archivenoesis-library.workers.dev'
