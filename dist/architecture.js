@@ -1,14 +1,10 @@
 import * as T from './vendor/three.module.min.js'
 import {atmosphere,daylight,lampField} from './daylight.js'
 import {nightSky,fixedStars,lunarSurface,domeChart} from './firmament.js'
-import {causeway,loosePages,observatory,innerRoof,clerestory,galleryWindows,boughs,atlasDesk} from './craft.js'
-
+import {causeway,loosePages,observatory,innerRoof,clerestory,libraryGlass,boughs,atlasDesk} from './craft.js'
+import {bays,savedBay,perFloor,levelAt,galleries,eye,rise,rows,stack,columns,turrets,back,front,wall} from './levels.js'
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
 const tau=2*pi
-export const bays=[[-6.45,0,pi/2],[6.45,0,-pi/2],[4.17,-8.9,0],[-4.17,-8.9,0],
- [-6.45,-5,pi/2],[6.45,-5,-pi/2],[-6.45,5,pi/2],[6.45,5,-pi/2]]
-
-export const savedBay=[-4.18,8.58,pi]
 const perTier=9
 export const caseSize=perTier*3
 const palette=['#243e62','#14524e','#752e41','#503561','#754028','#253451','#40512c','#59253e','#385366','#88512d']
@@ -21,13 +17,13 @@ export function bindingFor(book){
  seed=Math.imul(seed^(seed>>>16),0x7feb352d)
  seed=Math.imul(seed^(seed>>>15),0x846ca68b)
  const bits=(seed^(seed>>>16))>>>0
- return {color:palette[(bits>>>24)%palette.length],thickness:.185+.175*((bits>>>16)&255)/255,
+ return {color:palette[(bits>>>24)%palette.length],thickness:.072+.067*((bits>>>16)&255)/255,
   height:.59+.15*((bits^(bits>>>24))&255)/255}
 }
 export function shelfLayout(books){
  // Start short collections at eye level. Multiple tiers read from top
  // to bottom. Even nine of the widest bindings fit inside the uprights.
- const left=-1.756,gap=.012
+ const left=-1.756,gap=.008
  let edge=left
  return books.map((book,i)=>{
   if(i%perTier===0)edge=left
@@ -43,9 +39,9 @@ export function shelfLayout(books){
 export function drawFloorGuide(c,sections,savedCase,wall=false){
  const w=928,h=736,gold='#e5bd76',edge='#956f40',pale='#fff0be'
  const cx=w/2,cy=335
- const places=[[166,355],[762,355],[614,105],[314,105],[166,218],[762,218],[166,492],[762,492]]
+ const places=rows.flatMap((_,i)=>[[166,496-126*i],[762,496-126*i]])
  const regions=places.map(([x,y],i)=>({x,y,section:sections[i]}))
- regions.push({x:196,y:609,section:savedCase})
+ if(savedCase)regions.push({x:196,y:609,section:savedCase})
  c.save()
  c.scale(c.canvas.width/w,c.canvas.height/h)
  function line(points,color=edge,width=2){
@@ -84,9 +80,9 @@ export function drawFloorGuide(c,sections,savedCase,wall=false){
   line([[44,160],[268,160],[268,545],[44,545]],'#c8a56d75',3)
   line([[0,33],[43,33],[68,59],[68,93]],edge,3)
   c.beginPath();c.arc(88,611,55,pi,pi*1.5);c.strokeStyle=edge;c.stroke()
-  for(const y of [153,286,422,557]){
-   ring(293,y,15,gold,3,'#132337');ring(293,y,7,edge,2,'#bc9158')
-   line([[270,y],[195,y]],edge)
+  for(const y of [173,299,425]){
+   for(let i=-4;i<=4;i++)line([[187,y+i*9],[222,y+i*9]],gold,2)
+   for(const x of [184,225])line([[x,y-38],[x,y+38]],edge,3)
   }
   for(let j=0;j<4;j++){
    const x=437-j*8,y=34+j*8
@@ -125,8 +121,8 @@ export function drawFloorGuide(c,sections,savedCase,wall=false){
    for(let j=-1;j<=1;j++)line([[x-56,y+j*10],[x+56,y+j*10]],'#bba1716b',4)
   }
  }
- type('E N T R A N C E',cx,wall?627:690,wall?24:32,390,gold)
- if(wall)type('Browse all subjects',cx,697,33,470)
+ type(savedCase?'E N T R A N C E':'A T R I U M',cx,wall?627:690,wall?24:32,390,gold)
+ if(wall)type('All floors  ·  Directory',cx,697,33,470)
  c.restore()
  return regions
 }
@@ -290,22 +286,21 @@ export function architecture(scene,renderer,wake){
     diffuseColor.rgb*=clamp(.97+speckle*.85+strata*.9+pore*.6,.55,1.36);
     // Only the exterior pass includes a shadow-casting light.
     #ifdef USE_SHADOWMAP
-    vec3 at=(surface+vec3(24.,8.,16.))/vec3(48.,32.,48.);
+    vec3 at=(surface+vec3(24.,8.,32.))/vec3(48.,32.,64.);
     vec2 field=texture(pools,at).rg;
     diffuseColor.rgb*=1.-field.g*.88;
     totalEmissiveRadiance+=diffuseColor.rgb*vec3(.68,.31,.103)*field.r*lampPower;
     #else
-    // Recessed timber beneath the gallery stays in shade. The nearest
-    // jambs catch the blue light transmitted by the narrow side windows.
-    vec3 p=abs(surface);
-    if(p.x>5.4 && p.y<6.5){
-     float aisle=abs(p.z-2.5);
-     float gap=mix(aisle,min(abs(p.z-1.6),abs(p.z-4.8)),step(3.4,p.y));
-     float sill=mod(p.y,3.28);
-     float contact=smoothstep(2.47,3.28,sill)*smoothstep(5.5,6.8,p.x);
-     diffuseColor.rgb*=1.-.48*contact;
-     float tint=(1.-smoothstep(.26,1.19,gap))*smoothstep(.18,.87,sill)*(1.-smoothstep(2.5,3.23,sill));
-     totalEmissiveRadiance+=windowLight*tint*vec3(.012,.046,.089)*(.42+diffuseColor.r);
+    // Keep the light at the height of each reading aisle. The blue spill
+    // fades across the tables and onto the backs of the walnut stacks.
+    if(abs(surface.x)>9.7){
+     float sill=mod(surface.y,3.96);
+     float gap=abs(mod(surface.z-.8+3.4,6.8)-3.4);
+     if(surface.z>4.2)gap=6.;
+     diffuseColor.rgb*=1.-.42*smoothstep(3.14,3.96,sill);
+     float tint=(1.-smoothstep(.6,1.62,gap))*smoothstep(.02,.73,sill)*(1.-smoothstep(2.76,3.61,sill));
+     tint*=.19+.81*smoothstep(10.,15.7,abs(surface.x));
+     totalEmissiveRadiance+=windowLight*tint*vec3(.028,.065,.119)*(.46+diffuseColor.r);
     }
     #endif`)
   }
@@ -323,7 +318,7 @@ export function architecture(scene,renderer,wake){
  renderer.shadowMap.needsUpdate=true
  sun.castShadow=true
  sun.shadow.mapSize.setScalar(innerWidth<700?1024:2048)
- Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:10,far:100})
+ Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:6,far:110})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.042;sun.shadow.bias=-.0003;sun.shadow.radius=2
  const ambient=new T.HemisphereLight(0xb2cfff,0xad8375,.92)
@@ -336,7 +331,7 @@ export function architecture(scene,renderer,wake){
  const hallSun=new T.DirectionalLight(0xffdbac,.65)
  hallSun.position.copy(sun.position)
  room.add(hallSun,new T.HemisphereLight(0xb2cfff,0xad8375,.59))
- room.fog=new T.FogExp2(0x152440,.029)
+ room.fog=new T.FogExp2(0x152440,.019)
  const stars=nightSky(paint)
  const sky=paint(1024,512,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h)})
  sky.colorSpace=T.NoColorSpace
@@ -460,11 +455,11 @@ export function architecture(scene,renderer,wake){
  const wire=own(new T.MeshBasicMaterial({color:0xffd27b,transparent:true,opacity:.81,depthWrite:false}))
  const inlay=own(new T.MeshBasicMaterial({color:0xb4daff,transparent:true,opacity:.77,depthWrite:false}))
  for(const [radius,tilt,roll,cone,phase,speed,drift,material,planets] of [
-  [30,.89,.32,.35,1.74,.158,-.049,wire,[[2.96,1.85],[-.79,1.05]]],
-  [34,.84,-.33,.32,-1.96,-.121,.043,inlay,[[.43,3.08],[4.03,1.41]]]
+  [34,.89,.32,.35,1.74,.158,-.049,wire,[[2.96,1.85],[-.79,1.05]]],
+  [38,.84,-.33,.32,-1.96,-.121,.043,inlay,[[.43,3.08],[4.03,1.41]]]
  ]){
   const axis=new T.Group(),planeTilt=new T.Group(),track=new T.Group()
-  axis.position.set(0,6,0);axis.rotation.set(pi/2+tilt,0,roll,'ZXY')
+  axis.position.set(0,6,-4.8);axis.rotation.set(pi/2+tilt,0,roll,'ZXY')
   planeTilt.rotation.set(cone,0,0,'ZXY')
   outside.add(axis);axis.add(planeTilt);planeTilt.add(track)
   tracks.push({planeTilt,track,phase,speed,drift})
@@ -495,18 +490,16 @@ export function architecture(scene,renderer,wake){
   for(const y of [.09,height-.09])box(tint,x,y+base,z,1.1,.18,1.1)
   for(let i=0;i<12;i++)cyl(tint,x+.35*Math.sin(i*pi/6),base+height/2,z+.35*Math.cos(i*pi/6),.075,height-.9,.075)
  }
- box(blue,0,-.68,1,21,1.15,25)
- box(stone,0,-.1,1,21.5,.22,25.5)
+ const terraceDepth=front-back+6.52,terraceMid=front+4.53-terraceDepth/2
+ box(blue,0,-.68,terraceMid,2*wall+5.8,1.15,terraceDepth-.23)
+ box(stone,0,-.1,terraceMid,2*wall+6.27,.22,terraceDepth)
  const doors=[],trees=[]
  for(const s of [-1,1]){
   const hinge=new T.Group()
   hinge.position.set(s*1.82,0,9.86);scene.add(hinge);doors.push(hinge)
   const slab=new T.Mesh(cube,own(new T.MeshPhongMaterial({color:0x422922})))
   slab.position.set(-s*.91,2.8,0);slab.scale.set(1.82,5.6,.16);hinge.add(slab)
-  for(let i=0;i<6;i++){
-   const x=s*(8.5+rand()),z=11-i*3.6
-   trees.push([x,0,z,6.1,.56])
-  }
+  for(let i=0;i<8;i++)trees.push([s*(19.86+rand()),-.49,9-i*4.25,5.14+rand()*2.2,.6])
   for(const x of [2.25,4.55,6.85])pillar(s*x,12.1,7.7,stone)
   box(blue,4.6*s,4,9.5,5.4,8,.45)
   box(navy,1.92*s,2.9,9.6,.28,5.8,.65)
@@ -548,8 +541,13 @@ export function architecture(scene,renderer,wake){
   for(let i=0;i<count;i++){
    const a=tau*i/count,r=.94+.06*Math.sin(5*a)+rand()*.05
    const u=Math.sin(a)*r,v=Math.cos(a)*r
-   const notch=count>40&&v>0?T.MathUtils.smoothstep(Math.abs(u),.09,.29):1
-   ring.push([u*w,v*d*(.77+.23*notch)])
+   if(count>40){
+    // A broad shelf under the rear wings, tapering to the old waterfall lip.
+    const k=(Math.abs(Math.sin(a))**6+Math.abs(Math.cos(a))**6)**(-1/6)
+    const px=u*w*k,pz=v*k*(v<0?29.6:d)
+    const notch=T.MathUtils.smoothstep(Math.abs(px),2.8,7.7)
+    ring.push([px,v<0?pz:pz*(.843+.157*notch)])
+   }else ring.push([u*w,v*d])
   }
   const points=[],tones=[]
   function triangle(a,b,c,color){
@@ -583,20 +581,22 @@ export function architecture(scene,renderer,wake){
    shape(rock,0x345648,x+u,y-.035,z+bank,size,.25+rand()*.45,size,0,rand()*tau)
   }
  }
- island(0,-.56,0,21.4,16.6,15,106)
+ island(0,-.56,0,24.5,16.6,16,106)
  const foliage=[0x183c37,0x274e44,0x284449,0x49604a,0x4a5242]
  function cypress(x,y,z,h){
   trees.push([x,y,z,h,.76+rand()*.44])
  }
  for(const s of [-1,1]){
-  for(let i=0;i<45;i++){
-   const a=rand()*2.12-.77,r=.62+rand()*.23
-   const x=s*(10+Math.cos(a)*r*9),z=Math.sin(a)*r*17
-   if(z<4||Math.abs(x)<12)cypress(x,-.61,z,1.8+rand()*4.8+Math.max(0,4-z)*.29)
+  for(let i=0;i<39;i++){
+   const x=s*(20.36+rand()*2.08),z=9-rand()*30
+   cypress(x,-.58,z,1.8+rand()*4.8)
+  }
+  for(const [x,z,h] of [[20.84,10.17,7.78],[21.4,8.21,5.2],[19.81,12.62,3.4],[12.7,12.19,3.7],[11.77,13.18,2.25],[8.1,11.05,4.1]]){
+   cypress(s*x,Math.abs(x)>19.74?-.52:0,z,h)
   }
   for(let i=0;i<145;i++){
    const a=rand()*1.62,r=.74+rand()*.19
-   const x=s*21*r*Math.cos(a),z=16*r*Math.sin(a)
+   const x=s*22.4*r*Math.cos(a),z=12.76+2.38*rand()
    if(Math.abs(x)<4)continue
    const bankZ=Math.min(z,15.05-3.5*channel(x))
    shape(rock,foliage[i%5],x,-.24,bankZ,1+rand()*2,rand()*1.55,1.9,0,a)
@@ -605,12 +605,12 @@ export function architecture(scene,renderer,wake){
   // Arcaded promenades and copper-roofed belvederes flank the library.
   const arch=own(new T.TorusGeometry(1,.075,6,20,pi))
   for(let j=0;j<5;j++){
-   const x=s*(8.3+1.64*j),z=9.44-j*.69
+   const x=s*(11.89+1.64*j),z=11.43-j*.16
    cyl(stone,x,1.04,z,.34,3.24,.34)
    for(const y of [-.33,2.59])cyl(gold,x,y,z,.56,.16,.56)
-   if(j<4)shape(arch,stone,x+s*.82,2.62,z-.345,.89,1.08,1,0,s*.398)
+   if(j<4)shape(arch,stone,x+s*.82,2.62,z-.08,.83,1.08,1,0,s*.097)
   }
-  const x=s*14.86,z=6.68
+  const x=s*18.45,z=10.79
   cyl(blue,x,-.18,z,4,.9,4)
   for(let j=0;j<8;j++){
    const a=tau*j/8
@@ -719,7 +719,7 @@ export function architecture(scene,renderer,wake){
  box(blue,0,12.13,9.58,14.85,8.8,.45)
  for(const y of [10,15.89,16.24,16.58])box(y===16.24?gold:stone,0,y,9.66,15.2,.13,1)
  for(const s of [-1,1]){
-  for(const [x,z,h,r] of [[6.36,9.3,16.96,1.54],[7.6,5,14.12,1.1],[7.9,-4,17.42,1.32]]){
+  for(const [x,z,h,r] of turrets){
    cyl(blue,s*x,h/2,z,r*2,h,r*2)
    for(const y of [7.8,10.35,h-4,h-.46,h]){
     cyl(stone,s*x,y,z,2.18*r,.22,2.18*r)
@@ -750,9 +750,6 @@ export function architecture(scene,renderer,wake){
    c.beginPath();c.arc(0,154,49,0,tau);c.stroke()
   }
  })
- const wheel=new T.Mesh(own(new T.CircleGeometry(2.28,72)),own(new T.MeshBasicMaterial({map:rose})))
- wheel.position.set(0,13.24,9.85);outside.add(wheel)
- for(const r of [2.28,2.4,2.55])shape(band,gold,0,13.24,9.96,r,r,3)
  flush(outside)
  // A common engraved sun motif ties together the bronze doors, banners and pediment.
  function dial(c,x,y,r){
@@ -896,7 +893,7 @@ export function architecture(scene,renderer,wake){
    }
   }
   for(let i=0;i<95;i++){
-   const x=s*(3.84+rand()*12.3),z=Math.sqrt(1-(x/21.4)**2)*15.45
+   const x=s*(3.84+rand()*16.3),z=15.45*(1-(x/24.5)**6)**(1/6)
    if(Math.abs(Math.abs(x)-riverX)<1.42)continue
    const length=2+Math.floor(rand()**2*14)
    for(let j=0;j<length;j++){
@@ -914,112 +911,51 @@ export function architecture(scene,renderer,wake){
     shape(rock,i%2?0xc6a3cf:0xdab48b,px,h,z,.127,.23,.128)
    }
   }
-  warm(s*14.86,2.07,7.3,3.7)
+  warm(s*18.45,2.07,11.33,3.7)
  }
  flush(outside)
  const inscription=paint(1024,96,c=>{c.fillStyle='#101929';c.fillRect(0,0,1024,96);letter(c,'A R C H I V E   N O E S I S',512,50,56,970)})
  print(outside,inscription,6.8,.56,0,8.04,12.94)
- const signs=[],faces=[],targets=[],spin=new T.Group()
+ const signs=[],faces=[],targets=[],barriers=[],spin=new T.Group()
+ function obstacle(x,y,z,w,h,d){
+  barriers.push(new T.Box3(new T.Vector3(x-w/2,y,z-d/2),new T.Vector3(x+w/2,y+h,z+d/2)))
+ }
  let pulled=null
- // The ambulatory wraps around three sides and sits outside the interior walls.
- const glazing=paint(256,768,(c,w,h)=>{
-  c.fillStyle='#101928';c.fillRect(0,0,w,h)
-  c.beginPath();c.moveTo(12,h);c.lineTo(12,171)
-  c.quadraticCurveTo(12,74,128,12);c.quadraticCurveTo(244,74,244,171);c.lineTo(244,h);c.clip()
-  const light=c.createLinearGradient(0,0,0,h)
-  ;['#384968','#f2b170','#99573a','#ffd994','#633822'].forEach((color,i)=>light.addColorStop(i/4,color))
-  c.fillStyle=light;c.fillRect(0,0,w,h)
-  for(let j=0;j<24;j++)for(let i=0;i<8;i++){
-   c.fillStyle=rand()<.5?'#31182244':'#fff7bc36';c.fillRect(32*i,32*j,30,30)
-  }
-  c.fillStyle='#30252a'
-  for(let i=0;i<5;i++)c.fillRect(i*64-5,0,10,h)
-  for(let i=1;i<6;i++)c.fillRect(0,i*128,w,10)
-  c.strokeStyle='#4a3020';c.lineWidth=8
-  for(const r of [42,56]){c.beginPath();c.arc(128,130,r,0,tau);c.stroke()}
-  c.translate(128,130)
-  for(let i=0;i<8;i++){
-   c.rotate(pi/4)
-   c.fillStyle=i%2?'#ffda88':'#90cde2'
-   c.beginPath();c.moveTo(-9,-24);c.lineTo(0,-41);c.lineTo(9,-24);c.lineTo(0,-5);c.closePath()
-   c.lineWidth=3;c.fill();c.stroke()
-  }
- })
- // Evaluate the silhouette of the shelving on the inside of the glass.
- // All 34 exterior windows still share a single draw and one texture.
+ // Shared outlines and glass keep the warm exterior aligned with the aisles.
+ const glass=libraryGlass(paint)
+ const fittings={own,print,shape,cyl,box,band,ball,flush,gold,glass,rose}
+ clerestory({...fittings,room:outside,outer:true,ivory:stone})
+ for(const s of [-1,1]){
+  const x=s*5.18
+  print(outside,standard,2.66,10.23,x,9.35,back-.96,pi)
+  for(const h of [4.2,14.5])box(gold,x,h,back-.97,3.1,.115,.18)
+  for(let j=-9;j<=9;j++)cyl(gold,x+j*.14,4.04,back-.97,.058,.21+.15*Math.cos(j*.7)**2,.058)
+ }
  function transmittedLight(shader){
   shader.uniforms.lampPower=lampPower
-  shader.vertexShader='varying vec4 pane;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-   vec3 center=instanceMatrix[3].xyz;
-   pane.xyz=(instanceMatrix*vec4(transformed,1.)).xyz;
-   pane.w=fract(sin(dot(center,vec3(1.37,3.17,7.83)))*53.31);
+  shader.vertexShader='varying float litPane;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   #ifdef USE_INSTANCING
+    vec3 center=instanceMatrix[3].xyz;
+    litPane=fract(sin(dot(center,vec3(1.37,3.17,7.83)))*53.31);
+   #else
+    litPane=.72;
+   #endif
    #include <project_vertex>`)
-  shader.fragmentShader='varying vec4 pane; uniform float lampPower;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.fragmentShader='varying float litPane; uniform float lampPower;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
-   vec3 p=abs(pane.xyz);
-   bool rear=pane.z < -10.;
-   float axis=rear?p.x:p.z;
-   float edge=rear?abs(axis-4.):min(axis,abs(axis-5.));
-   float cases=1.-smoothstep(1.53,2.22,edge);
-   float gallery=rear?abs(axis-3.2):min(abs(axis-1.6),abs(axis-4.8));
-   float opening=1.-smoothstep(.32,.88,gallery);
-   float shadow=cases*(1.-smoothstep(2.79,3.64,p.y));
-   shadow+=smoothstep(3.29,3.86,p.y)*(1.-opening)*(1.-smoothstep(5.93,6.53,p.y));
-   shadow+=smoothstep(7.7,8.66,p.y)*(1.-smoothstep(9.46,10.32,p.y));
-   if(rear && axis<2.05)shadow=0.;
-   float occlusion=min(shadow,1.);
-   vec3 glow=diffuseColor.rgb*mix(.61,1.52,pane.w);
-   glow=mix(glow,glow*vec3(.24,.26,.39)+vec3(.003,.006,.014),occlusion);
-   diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.14*occlusion),glow,lampPower);
+   vec3 glow=diffuseColor.rgb*vec3(1.86,1.1,.57)*mix(.71,1.22,litPane);
+   diffuseColor.rgb=mix(diffuseColor.rgb*.87,glow,lampPower);
   `)
  }
- for(const [angle,offset,n] of [[pi,10.15,5],[-pi/2,7.52,6],[pi/2,7.52,6]]){
-  const wall=new T.Group()
-  wall.rotation.y=angle;wall.position.set(Math.sin(angle)*offset,0,Math.cos(angle)*offset);outside.add(wall)
-  const length=n*galleryWindows.spacing
-  box(blue,0,8.15,0,length,16.3,.32)
-  for(const y of [.3,.64,6.9,7.33,14.76,15.81,16.22]){
-   box(stone,0,y,.19,length+.27,.24,.57)
-   box(gold,0,y+.15,.47,length+.25,.06,.08)
-  }
-  for(let i=0;i<=n;i++){
-   const x=i*galleryWindows.spacing-length/2
-   box(0x726e66,x,7.52,.28,.56,14.9,.56)
-   pillar(x,.62,14.65,stone)
-   box(blue,x,7.5,.78,.9,.36,.72)
-   box(gold,x,7.72,.78,1,.069,.85)
-   box(stone,x,14.97,.6,1.15,.44,1.03)
-   box(stone,x,15.89,.42,.57,1.57,.53)
-   for(const j of [-1,1])box(gold,x+j*.21,15.91,.72,.04,1.36,.06)
-   if(i===n)continue
-   for(let j=0;j<4;j++)box(0xb9af99,x+j*.8,15.5,.35,.22,.38,.24)
-   for(const y of [3.65,10.93]){
-    print(wall,glazing,1.71,5.37,x+1.6,y,.187)
-    box(stone,x+1.6,y-2.77,.42,2.27,.21,.72)
-    for(let j=0;j<9;j++){
-     const u=x+.58+j*.255
-     cyl(stone,u,y-2.42,.72,.071,.56,.071)
-     cyl(gold,u,y-2.29,.72,.115,.057,.115)
-    }
-    box(gold,x+1.6,y-2.11,.72,2.29,.085,.15)
-    for(const j of [-1,1])box(0x564746,x+1.6+j*.82,y-3.03,.42,.26,.49,.44,.32)
-    for(const s of [-1,1]){
-     cyl(stone,x+1.6+s*.92,y-.47,.28,.165,4.55,.165)
-     box(stone,x+1.6+s*.46,y+2.18,.28,.17,1.36,.28,0,0,s*.76)
-    }
-   }
-  }
-  flush(wall)
- }
  observatory({own,outside,paint,weather,shape,box,cyl,ball,band,rock,dome,spire,stone,gold,blue,grain,flush,warm})
- for(let i=-9;i<=9;i++){
-  const x=i*.86,z=-11.4-rand()*2.3
+ for(let i=-14;i<=14;i++){
+  const x=i*1.26,z=back-2.43-rand()*1.36
   cypress(x,-.42,z,2+rand()*4)
   shape(rock,foliage[Math.abs(i)%5],x,-.27,z,2,1.25,2)
  }
  flush(outside)
  const updateTrees=boughs({own,paint,outside,trees})
- const pools=own(lampField(outside,amberGlow,glazing,rose,trees))
+ const pools=own(lampField(outside,amberGlow,glass,rose,trees))
  packLight(outside)
  pack(outside)
  const windows=[],ornaments=[]
@@ -1027,8 +963,9 @@ export function architecture(scene,renderer,wake){
   if(mesh===bankMesh)return
   const mat=mesh.material
   if(mat?.isMeshBasicMaterial&&mat.map&&!mat.transparent){
-   if(mat.map===glazing)mat.onBeforeCompile=transmittedLight
-   if(mat.map===glazing||mat.map===rose)windows.push(mat)
+   const pane=mat.map===glass.pane||mat.map===glass.big
+   if(pane)mat.onBeforeCompile=transmittedLight
+   if(pane||mat.map===rose)windows.push(mat)
    else ornaments.push(mat)
   }
   if(mesh.isMesh&&(mesh.material.isMeshLambertMaterial||mesh.material.isMeshPhongMaterial)){
@@ -1050,9 +987,6 @@ export function architecture(scene,renderer,wake){
   })))
   effects.add(dust)
   const glow=own(new T.SpriteMaterial({map:vapor,color:0xffb156,blending:T.AdditiveBlending,depthWrite:false,opacity:.26}))
-  // Full-height nave and two tiers of recessed galleries.
-  const arc=own(new T.TorusGeometry(1,.034,6,32,pi))
-  const rib=own(new T.TorusGeometry(1,.009,4,36,pi))
   const lit=0xffe6ab
   const aura=paint(128,128,c=>{
    const g=c.createRadialGradient(64,64,0,64,64,64)
@@ -1075,70 +1009,15 @@ export function architecture(scene,renderer,wake){
    for(let i=0;i<6;i++)cyl(gold,x+.142*Math.sin(i*tau/6),y,z+.142*Math.cos(i*tau/6),.019,.57,.019)
    flare(effects,x,y,z,2.6)
   }
-  // Leave an air gap behind the bookcases. Their fronts and all picking
-  // coordinates stay fixed as the outer layer moves back towards the glass.
-  box(0x3d3941,0,8,-9.8,14.7,16,.48)
-  box(0x3d3941,0,11,9.26,14.7,11,.3)
-  for(const s of [-1,1]){
-   box(wood,s*7.32,8,0,.24,16,19.2)
-   box(wood,s*4.6,3,9.22,5.4,6,.1)
-   box(gold,s*1.84,2.74,9.1,.15,5.48,.32)
-   for(const z of [-7.5,-2.5,2.5,7.5]){
-    const opening=Math.abs(z)===2.5
-    const base=opening?3.42:0
-    pillar(s*6.15,z,9.1-base,ivory,base)
-    for(const y of [3.38,3.56,6.6,6.78,8.84])cyl(gold,s*6.15,y,z,.93,.07,.93)
-    if(opening){
-     box(wood,s*6.42,3.09,z,.98,.26,1.02)
-     box(gold,s*5.92,3.05,z,.044,.043,.99)
-    }else lantern(s*5.74,2.64,z,3.47)
-   }
-   for(const y of [3.4,6.65,9.6]){
-    box(wood,s*6.43,y,0,1.54,.34,19)
-    for(const dy of [-.17,.1,.22])box(gold,s*5.64,y+dy,0,.08,.045,19)
-    for(let i=-44;i<=44;i++){
-     cyl(gold,s*5.77,y+.57,i*.21,.033,.78,.033)
-     if(i%3===0)shape(ball,gold,s*5.77,y+.97,i*.21,.085,.12,.085)
-    }
-    box(wood,s*5.77,y+.96,0,.12,.11,19)
-    box(gold,s*5.77,y+1.03,0,.08,.026,19)
-    box(wood,s*4.72,y,-8.84,4.6,.25,.9)
-    box(gold,s*4.72,y,-8.37,4.62,.045,.07)
-   }
-   for(const z of [-5,0,5]){
-    for(const y of [5.63,8.83]){
-     shape(arc,ivory,s*5.87,y,z,2.4,1.02,2,0,pi/2)
-     shape(rib,gold,s*5.78,y,z,2.32,.94,2,0,pi/2)
-    }
-    // Hang each lantern from a braced gallery arm, clear of the glass.
-    box(wood,s*5.23,9.59,z,1.29,.12,.13)
-    box(gold,s*5.23,9.52,z,1.29,.033,.15)
-    box(wood,s*5.69,9.29,z,.13,.62,.14)
-    box(gold,s*5.23,9.29,z,1,.044,.054,0,0,-s*.48)
-    cyl(gold,s*4.65,9.49,z,.16,.12,.16)
-    lantern(s*4.65,4.45,z,9.48)
-   }
-  }
+  galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle})
   innerRoof({room,own,paint,chart:domeChart(paint,stars),shape,box,band,ball,wood,gold,flare,effects,glow})
-  for(const s of [-1,1]){
-   // Carry the drum's weight down to the gallery piers.
-   for(const z of [-7.5,-2.5,2.5,7.5]){
-    cyl(wood,s*6.61,11.14,z,.29,3.2,.29)
-    for(const y of [9.82,12.56,12.7])cyl(gold,s*6.61,y,z,.41,.08,.41)
-   }
-   for(const z of [-5,0,5]){
-    shape(arc,wood,s*6.6,12.69,z,2.49,2.47,3,0,pi/2)
-    shape(rib,gold,s*6.49,12.69,z,2.46,2.43,3,0,pi/2)
-   }
-   shape(arc,wood,0,10.82,8.64*s,6.76,4.65,5)
-   shape(rib,gold,0,10.82,8.48*s,6.62,4.49,5)
-  }
-  // Gilt fans crown the pointed windows at either end of the nave.
-  for(const z of [-9.28,9.07])for(let j=-12;j<=12;j++){
-   const a=j*.105,r=j%3===0?1.55:1.33
-   const x=Math.sin(a),y=Math.cos(a)
-   box(gold,x*1.02,13.04+y*1.02,z,.031,r-.48,.037,0,0,-a)
-   if(j%3===0)shape(ball,lit,x*r,13.04+y*r,z,.072,.072,.072)
+  // Repeat the entrance's sunrise engraving on the lintel inside.
+  print(room,fan,5.32,2.66,0,8.64,8.89,pi)
+  for(const r of [2.6,2.71])shape(fret,gold,0,7.32,8.81,r,r,.77)
+  for(const s of [-1,1])for(const f of [1,2,3]){
+   const x=s*4.74,y=f*rise+1.96
+   print(room,standard,.79,2.91,x,y,8.64,pi)
+   for(const dy of [-1.46,1.46])box(gold,x,y+dy,8.623,1.06,.04,.09)
   }
   // Inlaid stone floor with baked edge shading and warm pools of window light.
   const floor=paint(1536,2048,(c,w,h)=>{
@@ -1149,12 +1028,12 @@ export function architecture(scene,renderer,wake){
     c.fillStyle='#987551';c.fillRect(x,y,9,9)
    }
    for(let i=0;i<45000;i++){c.fillStyle='#9aacb811';c.fillRect(rand()*w,rand()*h,rand()*20,2)}
-   c.fillStyle='#101828';c.fillRect(574,0,388,h)
-   for(const x of [582,596,614,920,938,952]){
+   c.fillStyle='#101828';c.fillRect(685,0,166,h)
+   for(const x of [689,695,702,833,840,846]){
     c.fillStyle='#836840';c.fillRect(x,0,3,h)
     for(let i=0;i<h;i+=30)c.fillRect(x-4,i,11,9)
    }
-   c.translate(768,704)
+   c.translate(768,1259);c.scale(.435,.599)
    for(const r of [425,410,360,350,233,222,170]){
     c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=r===425||r===350?'#101722':'#68462d'
     if(r===425||r===360||r===350)c.fill()
@@ -1164,18 +1043,18 @@ export function architecture(scene,renderer,wake){
     c.rotate(pi/16);c.beginPath();c.moveTo(-14,226);c.lineTo(0,i%4?267:342);c.lineTo(14,226);c.fillStyle='#987447';c.fill()
    }
    c.resetTransform()
-   const shadow=c.createRadialGradient(768,704,125,768,704,212)
+   const shadow=c.createRadialGradient(768,1259,69,768,1259,122)
    shadow.addColorStop(0,'#100918e0');shadow.addColorStop(1,'#10091800')
    c.fillStyle=shadow;c.fillRect(0,0,w,h)
    // Occlusion at the feet of the colonnades and warm lantern spill.
-   for(const s of [-1,1])for(const z of [-7.5,-2.5,2.5,7.5]){
-    const x=768+s*670,y=1024+z*108
+   for(const s of [-1,1])for(const z of columns){
+    const x=768+s*194,y=(22.5+z)*h/31.72
     if(Math.abs(z)>5){
      const pool=c.createRadialGradient(x-s*114,y,0,x-s*114,y,198)
      pool.addColorStop(0,'#e6984944');pool.addColorStop(1,'#bf642600')
      c.fillStyle=pool;c.fillRect(x-s*114-198,y-198,396,396)
     }
-    const contact=c.createRadialGradient(x,y,46,x,y,132)
+    const contact=c.createRadialGradient(x,y,13,x,y,64)
     contact.addColorStop(0,'#08050aed');contact.addColorStop(1,'#0e071200')
     c.fillStyle=contact;c.fillRect(x-132,y-132,264,264)
    }
@@ -1216,10 +1095,11 @@ export function architecture(scene,renderer,wake){
      vec3 base=texture2D(stone,coords).rgb;
      // A soft projection from the actual side glass. Use its smaller mip
      // levels for penumbra, without a second light pass or another map.
-     float travel=6.2-abs(world.x);
-     float along=abs(world.z-.17*travel)-2.5;
+     float travel=16.25-abs(world.x);
+     float axis=world.z-.17*travel;
+     float along=axis>4.2?6.:mod(axis-.8+3.4,6.8)-3.4;
      if(travel>0. && travel<3.4 && abs(along)<1.3){
-      vec2 uv=vec2(.5+along/(1.08+.36*travel),travel/3.4);
+      vec2 uv=vec2(.5+along/(2.42+.15*travel),travel/3.4);
       vec4 pane=textureLod(stainedGlass,uv,3.2+.64*travel);
       float fade=smoothstep(.05,.55,travel)*(1.-smoothstep(2.,3.4,travel));
       float spread=1.-smoothstep(.12,1.28,abs(along));
@@ -1238,10 +1118,11 @@ export function architecture(scene,renderer,wake){
      #include <colorspace_fragment>
     }`
   })))
-  marble.scale.set(14,19,1);marble.rotation.x=-pi/2;marble.position.y=.02;room.add(marble)
+  marble.scale.set(33.22,31.72,1);marble.rotation.x=-pi/2;marble.position.set(0,.02,-6.65);room.add(marble)
   const lastPosition=new T.Vector3(),lastRotation=new T.Quaternion()
   let lastAspect=0,lastReflection=-1
   reflection=(renderer,camera,enabled,time)=>{
+   enabled=enabled&&camera.position.y<eye+1
    uniforms.shine.value=enabled?1:0
    if(!enabled||camera.rotation.x>=T.MathUtils.degToRad(camera.getEffectiveFOV()/2))return
    const moving=!lastPosition.equals(camera.position)||!lastRotation.equals(camera.quaternion)
@@ -1272,21 +1153,10 @@ export function architecture(scene,renderer,wake){
    }
   }
 
-
-  // Set the upper columns on the gallery beam. Slim posts on either
-  // side of the lower cases leave the first and last spines exposed.
-  for(const s of [-1,1]){
-   for(const x of [2.48,6.25])pillar(s*x,-8.57,6.08,ivory,3.4)
-   for(const x of [2.05,6.29]){
-    cyl(ivory,s*x,1.67,-8.58,.246,3.34,.246)
-    for(const y of [.12,.25,3.04,3.18])cyl(gold,s*x,y,-8.58,.31,.075,.31)
-    box(wood,s*x,3.3,-8.61,.42,.2,.45)
-   }
-  }
   flush(room)
-  const {tint:glassTint,narrow}=clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,gold,ivory,flare,effects,blueHaze})
-  uniforms.stainedGlass.value=narrow
-  flare(effects,0,8,-8.08,12,blueHaze)
+  const {tint:glassTint,pane}=clerestory({...fittings,room,ivory,flare,effects,blueHaze})
+  uniforms.stainedGlass.value=pane
+  flare(effects,0,8,-21.44,12,blueHaze)
   // Project the clerestory through dust, with depth-tested slices so that
   // columns, the orrery and gallery rails break up the light from any angle.
   const rays=paint(512,512,(c,w,h)=>{
@@ -1302,11 +1172,11 @@ export function architecture(scene,renderer,wake){
   for(let j=0;j<16;j++){
    const slice=new T.Mesh(plane,scattering)
    const t=j/16
-   slice.position.set(2.85*t,8.4-10*t,-9+11*t)
+   slice.position.set(2.85*t,8.4-10*t,-21.9+15*t)
    slice.scale.set(5+t,9,1);effects.add(slice)
   }
   const daylight=new T.PointLight(0x8acaff,32,11,1.75)
-  daylight.position.set(0,7.4,-6.6);room.add(daylight)
+  daylight.position.set(0,6.4,-17);room.add(daylight)
   let lastLevel=-1
   lightHall=hour=>{
    const level=T.MathUtils.smoothstep(Math.sin((hour-6)*pi/12),-.24,.43)
@@ -1318,90 +1188,16 @@ export function architecture(scene,renderer,wake){
    daylight.intensity=8+24*level
    hallSun.intensity=.45+.2*level
   }
-  const stacks=paint(1024,512,(c,w,h)=>{
-   c.fillStyle='#271715';c.fillRect(0,0,w,h)
-   for(let y=96;y<h;y+=103){
-    for(let x=0;x<w;){
-     const size=7+rand()*12,height=66+rand()*29
-     c.fillStyle=['#462723','#604433','#224459','#355456','#72402c','#775537'][Math.floor(rand()*6)]
-     c.fillRect(x,y-height,size-2,height)
-     c.fillStyle='#d6ae7077'
-     for(let j=0;j<5;j++)c.fillRect(x+2,y-height*.46-j*3,size-6,1)
-     for(const t of [6,12,height-12])c.fillRect(x,y-t,size-2,2)
-     c.fillStyle='#160a0555';c.fillRect(x,y-height,4,height);x+=size
-    }
-    const g=c.createLinearGradient(0,y-93,0,y)
-    g.addColorStop(0,'#100400cc');g.addColorStop(.6,'#12040022');g.addColorStop(1,'#10040077')
-    c.fillStyle=g;c.fillRect(0,y-93,w,93)
-    c.fillStyle='#694536';c.fillRect(0,y+1,w,4)
-   }
-  })
-  // Cut both the books and their shelves at each opening. Cropping the
-  // shared print keeps the books the same width on short sections.
-  function galleryRun(s,side,start,end,y){
-   const w=end-start,mid=(start+end)*.5
-   if(w<.17)return
-   if(side)print(room,stacks,w,3.19,s*6.91,y,mid,-s*pi/2)
-   else print(room,stacks,w,3.19,mid,y,-8.85)
-   for(let j=0;j<5;j++){
-    const level=y-1.56+j*.64
-    if(side)box(wood,s*6.76,level,mid,.31,.068,w)
-    else{
-     box(wood,mid,level,-8.71,w,.068,.31)
-     box(gold,mid,level,-8.549,w,.013,.022)
-    }
-   }
-   for(const edge of [start,end]){
-    if(side)box(wood,s*6.77,y,edge,.38,3.16,.09)
-    else box(wood,edge,y,-8.68,.09,3.16,.39)
-   }
-  }
-  function splitGallery(s,side,start,end,centers){
-   const half=galleryWindows.width/2+.086
-   for(const x of centers){
-    galleryRun(s,side,start,x-half,5.03)
-    start=x+half
-   }
-   galleryRun(s,side,start,end,5.03)
-  }
-  for(const s of [-1,1]){
-   splitGallery(s,true,-7.47,7.47,galleryWindows.side)
-   splitGallery(s,false,s<0?-6.86:2.48,s<0?-2.48:6.86,galleryWindows.rear.filter(x=>x*s>0))
-   for(const z of [-5,0,5])galleryRun(s,true,z-2.45,z+2.45,8.21)
-   galleryRun(s,false,s<0?-6.86:2.48,s<0?-2.48:6.86,8.21)
-   for(const y of [5.03,8.21])for(const x of y<6?[5.56]:[3.72,5.56]){
-    box(wood,s*x,y,-8.63,.13,3.19,.45)
-    box(gold,s*x,y,-8.395,.035,3.19,.022)
-   }
-
-   for(const y of [3.37,6.61,9.7])lantern(s*(y<4?2:2.32),y-1.02,-7.98,y)
-   const amber=new T.PointLight(0xff963d,17,8,1.65)
-   amber.position.set(s*4.65,3.12,-1);room.add(amber)
-  }
-  flush(room)
-  // The interior vestibule frames the moving door leaves. A second gallery
-  // spans the side bays, leaving the high window clear above the lintel.
+  // The vestibule still frames the moving doors and the personal case.
   for(const s of [-1,1]){
    const x=s*2.09
    box(dark,x,2.78,8.98,.54,5.56,.38)
    for(const dx of [-.19,.19])cyl(gold,x+dx,2.77,8.72,.048,5.54,.048)
    cyl(ivory,x,2.77,8.74,.245,5.54,.245)
    for(const y of [.16,.36,5.18,5.42])cyl(gold,x,y,8.74,.39,.096,.39)
-   for(const y of [3.4,6.65,9.6]){
-    box(wood,s*4.55,y,8.65,4.74,.25,.84)
-    box(gold,s*4.55,y,8.215,4.74,.044,.036)
-    if(y>4){
-     for(let j=0;j<21;j++)cyl(gold,s*(2.46+j*.2),y+.46,8.29,.039,.73,.039)
-     box(wood,s*4.49,y+.85,8.29,4.33,.103,.11)
-    }
-   }
-   for(const y of [5.03,8.21]){
-    print(room,stacks,4.49,3.12,s*4.61,y,9.02,pi)
-    shape(arc,wood,s*4.36,y+.45,8.29,2.1,1.04,1.8)
-    shape(rib,gold,s*4.36,y+.45,8.22,2.03,.96,1)
-   }
    lantern(s*2.17,3.38,8.05,5.4)
-   lantern(s*4.43,5.15,8.11,6.57)
+   const amber=new T.PointLight(0xffae69,18,9,1.65)
+   amber.position.set(s*5.6,3.12,-1);room.add(amber)
    const wash=new T.PointLight(0xffb66b,9,6,1.6)
    wash.position.set(s*2.75,3.35,7.21);room.add(wash)
    for(const dx of [1.86,1.95]){
@@ -1423,7 +1219,9 @@ export function architecture(scene,renderer,wake){
   print(room,portal,4.21,.74,0,6.17,8.68,pi)
   // Clickable floor plan, opposite the personal bookcase.
   flush(room)
-  const index=atlasDesk({room,own,paint,print,letter,dial,shape,box,cyl,ball,flush,wood,gold,dark,flare,effects})
+  const study=local(0,-13,0)
+  const deskGlow=(parent,x,y,z,size)=>flare(parent,x,y,z+study.position.z,size)
+  const index=atlasDesk({room:study,own,paint,print,letter,dial,shape,box,cyl,ball,flush,wood,gold,dark,flare:deskGlow,effects})
   index.userData.action='search';targets.push(index)
   const chart=local(4.04,8.58,pi)
   box(wood,0,1.68,-.24,3.98,3.32,.48)
@@ -1432,7 +1230,7 @@ export function architecture(scene,renderer,wake){
   flush(chart)
   plan=print(chart,null,3.71,2.94,0,1.705,.048)
   plan.userData.action='plan';targets.push(plan)
-  // Empty walnut bays. The only volumes below the gallery are catalog records.
+  // Both halves of a freestanding case meet at a solid divider.
   const panel=paint(768,512,(c,w,h)=>{
    c.fillStyle='#341f1b';c.fillRect(0,0,w,h)
    for(let i=0;i<5500;i++){
@@ -1458,24 +1256,31 @@ export function architecture(scene,renderer,wake){
   bounds.forEach(([left,right],side)=>{
    for(let j=0;j<4;j++)binding.attributes.uv.setXY(side*4+j,(j%2?right:left)/512,(j<2?3:477)/480)
   })
-  for(const [x,z,a] of [...bays,savedBay]){
+  const locations=bays.flatMap(([x,z,a,y])=>[[x,z,a,y],[x,z,a+pi,y]])
+  for(const [x,z,a,y] of [...locations,savedBay]){
    const group=local(x,z,a)
-   box(dark,0,1.63,-.464,3.94,3.26,.06)
+   group.position.y=y
+   box(dark,0,1.63,.018,3.94,3.26,.036)
+   box(wood,0,.092,.229,3.95,.178,.453)
+   box(gold,0,.11,.459,3.96,.032,.025)
    box(wood,0,3.05,.34,3.78,.44,.18)
    for(const side of [-1,1])shape(ball,gold,side*1.14,3.05,.43,.073,.073,.04)
-   print(group,panel,3.75,2.59,0,1.497,-.43)
+   print(group,panel,3.75,2.59,0,1.497,.037)
    for(const y of [.202,1.067,1.932,2.797,3.30]){
-    box(wood,0,y,0,4,.088,.92);box(gold,0,y,.465,3.98,.016,.02)
+    box(wood,0,y,.23,4,.088,.46);box(gold,0,y,.465,3.98,.016,.02)
     box(dark,0,y-.05,.42,3.98,.022,.09)
    }
    for(const i of [-1,1]){
-    box(wood,i*1.88,1.64,0,.18,3.1,.87)
+    box(wood,i*1.88,1.64,.218,.18,3.1,.436)
     box(gold,i*1.88,1.64,.44,.036,3.1,.02)
+    box(dark,i*1.973,1.64,.19,.026,2.91,.38)
+    box(gold,i*1.99,1.64,.355,.015,2.82,.019)
+    for(const h of [.27,1.6,3.02])box(gold,i*1.99,h,.18,.015,.026,.36)
    }
    flush(group)
    const sign=print(group,null,3.53,.416,0,3.05,.458)
    sign.visible=false
-   signs.push(sign);targets.push(sign)
+   signs.push(sign)
    const mat=own(new T.MeshBasicMaterial())
    const grid=new T.Vector2()
    mat.onBeforeCompile=shader=>{
@@ -1493,7 +1298,8 @@ export function architecture(scene,renderer,wake){
    face.boundingSphere=new T.Sphere(new T.Vector3(0,1.5,.5),2.55)
    group.add(face)
    faces.push(face)
-   face.userData.slots=Array.from({length:caseSize},(_,index)=>{
+   face.userData.slots=[]
+   face.makeSlot=index=>{
     // The slot covers all faces of the resting book, including the exposed
     // side seen from down the aisle. It never follows the animation.
     const volume=new T.Mesh(cube,invisible)
@@ -1503,7 +1309,7 @@ export function architecture(scene,renderer,wake){
     const slot=new T.Mesh(cube,invisible)
     slot.visible=volume.visible=false;volume.userData.slot=slot
     return volume
-   })
+   }
   }
   const pedestal=local(0,-3,0)
   for(const [y,w,h,color] of [[.14,2.6,.22,dark],[.3,2.35,.12,gold],[.83,2.13,1,wood],[1.31,2.38,.12,gold],[1.43,2.55,.14,navy],[1.65,.4,.4,gold]]){
@@ -1620,21 +1426,15 @@ export function architecture(scene,renderer,wake){
   shape(band,gold,0,0,0,1.48,1.48,1.48)
   flush(spin)
   pack(room,spin)
-  const books=room.children.find(m=>m.material?.map===stacks)
-  books.material.onBeforeCompile=shader=>{
-   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-    #include <uv_vertex>
-    vMapUv.x*=length(instanceMatrix[0].xyz)/4.9;`)
-  }
   packLight(effects)
  }
  function update(sections,savedCase){
   // Bookmark changes need only rebuild the saved case, not the room plan.
   const oldMap=plan.material.map
   const regions=plan.userData.regions
-  if(oldMap&&regions.slice(0,bays.length).every((region,i)=>region.section===sections[i])){
-   regions[bays.length].section=savedCase
-  }else drawPlan(sections,savedCase,oldMap)
+  if(oldMap&&regions.slice(0,perFloor).every((region,i)=>region.section===sections[i])){
+   regions[perFloor].section=savedCase
+  }else drawPlan(sections.slice(0,perFloor),savedCase,oldMap)
   updateVolumes(sections,savedCase)
  }
  function drawPlan(sections,savedCase,oldMap){
@@ -1645,8 +1445,9 @@ export function architecture(scene,renderer,wake){
   plan.material.needsUpdate=true
  }
  function updateVolumes(sections,savedCase){
+  const dense=sections.reduce((sum,s)=>sum+s.books.length,0)>240
   for(const [index,face] of faces.entries()){
-   const section=index===bays.length?savedCase:sections[index],sign=signs[index]
+   const section=index===bays.length*2?savedCase:sections[index>>1],sign=signs[index]
    if(face.userData.section===section)continue
    face.userData.section=section
    for(const v of face.userData.slots){
@@ -1661,33 +1462,37 @@ export function architecture(scene,renderer,wake){
     mesh.material.needsUpdate=true
    }
    if(!section)continue
-   const {books,label,number,layout}=section
-   sign.userData={action:'shelf',section}
-   sign.material.map=paint(1024,128,(c,w,h)=>{
-    c.fillStyle=section.saved?'#441929':'#101c2a';c.fillRect(0,0,w,h)
-    c.strokeStyle='#a5824d';c.lineWidth=3;c.strokeRect(7,7,w-14,h-14);c.strokeRect(14,14,w-28,h-28)
-    letter(c,(section.saved?'✦':String(number).padStart(2,'0'))+'   ·   '+label,512,68,67,910)
+   const side=index%2,{label,number}=section
+   const {books,layout}=section.saved?section:section.sides[side]
+   sign.userData={action:'shelf',section,side}
+   sign.material.map=paint(768,96,c=>{
+    c.scale(.75,.75)
+    c.fillStyle=section.saved?'#441929':'#101c2a';c.fillRect(0,0,1024,128)
+    c.strokeStyle='#a5824d';c.lineWidth=3;c.strokeRect(7,7,1010,114);c.strokeRect(14,14,996,100)
+    const prefix=section.saved?'✦':String(number).padStart(2,'0')+(side?'B':'A')
+    letter(c,prefix+'   ·   '+label,512,68,67,910)
     for(const x of [39,985])letter(c,'✧',x,66,40,34)
    })
    const n=books.length,width=320,stride=512
-   const scale=Math.min(.625,renderer.capabilities.maxTextureSize/(stride*perTier))
+   const scale=Math.min(dense ? .3125 : .625,renderer.capabilities.maxTextureSize/(stride*perTier))
    face.visible=!!n
    if(!n)continue
    const atlasWidth=stride*Math.min(n,perTier),atlasHeight=480*Math.ceil(n/perTier)
    face.count=n;face.userData.grid.set(Math.min(n,perTier),Math.ceil(n/perTier))
    Object.assign(face.userData,{books,width,stride,scale})
    books.forEach((book,i)=>{
-    const volume=face.userData.slots[i],slot=volume.userData.slot
+    const volume=face.userData.slots[i]??=face.makeSlot(i)
+    const slot=volume.userData.slot
     const {x,y,thickness,height}=layout[i]
     volume.visible=slot.visible=true
-    slot.position.set(x,y,.231)
-    slot.scale.set(thickness,height,.45)
+    slot.position.set(x,y,.251)
+    slot.scale.set(thickness,height,.41)
     slot.updateMatrix()
     slot.userData={action:'book',book,slot:true,volume}
-    volume.position.set(x,y,.231)
+    volume.position.set(x,y,.251)
     volume.rotation.y=pi/2
     Object.assign(volume.userData,{action:'book',book,progress:0})
-    volume.scale.set(.45,height,thickness)
+    volume.scale.set(.41,height,thickness)
     volume.updateMatrix();face.setMatrixAt(i,volume.matrix)
    })
    face.instanceMatrix.needsUpdate=true
@@ -1743,7 +1548,7 @@ export function architecture(scene,renderer,wake){
   // have their titles and bindings and can stream art as we approach.
   const eye=preload?entryEye:camera.position
   for(const face of faces){
-   if(!face.visible)continue
+   if(!face.visible||!preload&&!face.group.visible)continue
    const map=face.material.map
    if(map.userData.started)continue
    if(face.group.position.distanceToSquared(eye)>64&&!face.userData.slots.some(v=>v.userData.progress))continue
@@ -1793,9 +1598,9 @@ export function architecture(scene,renderer,wake){
    const state=v.userData
    const p=state.progress=reduced?Number(show):T.MathUtils.clamp(state.progress+dt*(show?1.7:-2.6),0,1)
     const pull=T.MathUtils.smoothstep(p,0,.56),turn=T.MathUtils.smoothstep(p,.56,1)
-    v.position.z=.231+pull*.61+turn*.18
+    v.position.z=.251+pull*.61+turn*.18
    v.position.y=state.slot.position.y+pull*.022
-    v.scale.set(.45+turn*.24,state.slot.scale.y*(1+turn*.46),state.slot.scale.x)
+    v.scale.set(.41+turn*.28,state.slot.scale.y*(1+turn*.46),state.slot.scale.x)
    v.rotation.y=(1-turn)*pi/2
    if(turn){
     const eye=state.face.group.worldToLocal(tmp.position.copy(camera.position))
@@ -1826,6 +1631,12 @@ export function architecture(scene,renderer,wake){
    turnPages(time,camera,decorative||reduced,heavensSphere.material.uniforms.day.value)
   }
   if(hallVisible){
+   // Opaque dividers hide the opposite face. Avoid submitting those labels
+   // and books or warming their covers before the reader walks around.
+   for(const face of faces){
+    const {position:p,rotation:r}=face.group
+    face.group.visible=(camera.position.x-p.x)*Math.sin(r.y)+(camera.position.z-p.z)*Math.cos(r.y)>0
+   }
    lightHall?.(clock.hour)
    turnRings?.(time)
   }
@@ -1852,19 +1663,42 @@ export function architecture(scene,renderer,wake){
    scene.add(...doors)
   }
  }
+ const viewportSize=new T.Vector2(),lower=new T.Vector3(),upper=new T.Vector3()
  function render(camera){
   if(outside.visible)renderer.render(scene,camera)
   if(!hallVisible)return
   if(!outside.visible)return renderer.render(room,camera)
+  // During the centred entry flight, limit the second pass to the portal.
+  const size=renderer.getSize(viewportSize)
+  const aperture=2.1*camera.projectionMatrix.elements[0]/Math.max(.01,camera.position.z-10.15)
   renderer.autoClear=false
+  // Clear exterior depth only in the gap between the swinging leaves.
+  // Preserve depth on the doors themselves, porch and lintel.
+  const angle=doors[0].rotation.y
+  const gap=1.82*(1-Math.cos(angle))-.11,edge=9.86-1.82*Math.sin(angle)
+  if(gap>0){
+   lower.set(-gap,.03,edge).project(camera)
+   upper.set(gap,5.51,edge).project(camera)
+   renderer.setScissorTest(true)
+   renderer.setScissor((1+lower.x)*size.x/2,(1+lower.y)*size.y/2,
+    (upper.x-lower.x)*size.x/2,(upper.y-lower.y)*size.y/2)
+   renderer.clearDepth()
+  }
+  renderer.setScissorTest(aperture<1)
+  if(aperture<1)renderer.setScissor((1-aperture)*size.x/2,0,size.x*aperture,size.y)
   try{renderer.render(room,camera)}
-  finally{renderer.autoClear=true}
+  finally{renderer.setScissorTest(false);renderer.autoClear=true}
  }
- const candidates=[],hits=[],range=new T.Sphere()
+ const candidates=[],hits=[],range=new T.Sphere(),blocker=new T.Box3(),impact=new T.Vector3()
  function hitTest(ray,held=pulled){
   candidates.length=hits.length=0
-  for(const object of targets)if(object.visible)candidates.push(object)
-  for(const face of faces){
+  const origin=ray.ray.origin,base=levelAt(origin.y)*rise
+  // A case can only be read from its own aisle on the current floor.
+  if(!base)for(const object of targets)if(object.visible)candidates.push(object)
+  for(const [i,face] of faces.entries()){
+   const {position:p,rotation:r}=face.group
+   if(p.y!==base||(origin.x-p.x)*Math.sin(r.y)+(origin.z-p.z)*Math.cos(r.y)<.39)continue
+   if(signs[i].visible)candidates.push(signs[i])
    if(!face.visible||!ray.ray.intersectsSphere(range.copy(face.boundingSphere).applyMatrix4(face.matrixWorld)))continue
    for(let i=0;i<face.count;i++){
     const v=face.userData.slots[i],slot=v.userData.slot
@@ -1878,7 +1712,21 @@ export function architecture(scene,renderer,wake){
     }
    }
   }
-  return ray.intersectObjects(candidates,false,hits)[0]
+  const hit=ray.intersectObjects(candidates,false,hits)[0]
+  if(!hit)return
+  for(const box of barriers){
+   if(ray.ray.intersectBox(box,impact)&&impact.distanceTo(origin)<hit.distance-.01)return
+  }
+  // Screen off the solid ends and backs of intervening stacks.
+  const data=hit.object.userData
+  const ownCase=(data.volume||hit.object).userData.face?.group||hit.object.parent
+  for(const s of [-1,1])for(const z of rows){
+   if(ownCase?.position.x===s*stack&&ownCase.position.z===z)continue
+   blocker.min.set(s*stack-.396,base,z-1.98)
+   blocker.max.set(s*stack+.396,base+3.34,z+1.98)
+   if(ray.ray.intersectBox(blocker,impact)&&impact.distanceTo(origin)<hit.distance-.01)return
+  }
+  return hit
  }
  return {build,update,nearby,animate,prepare,warmEntry,render,reflect:(...args)=>reflection?.(...args),hitTest,dispose(){sun.shadow.dispose();resources.forEach(x=>x.dispose());resources.clear();images.clear()}}
 }

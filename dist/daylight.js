@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js'
+import {elevations,levels,rise,back} from './levels.js'
 
 // Painted stars and high clouds stay on the sphere. The luminous disc and
 // halo use the same projected coordinates as the accessible drag target.
@@ -66,12 +67,12 @@ export function atmosphere(sky,stars,moon){
 
 // Bake lamp spill and soft contact shadows into the red and green channels
 // of one half-metre grid. Neither depends on the camera or time of day.
-export function lampField(outside,amberGlow,glazing,rose,trees){
- const width=96,height=64,depth=96
+export function lampField(outside,amberGlow,glass,rose,trees){
+ const width=96,height=64,depth=128
  const bytes=new Uint8Array(width*height*depth*2)
  const point=new T.Vector3()
  function pool(radius,power){
-  const cx=point.x*2+47.5,cy=point.y*2+15.5,cz=point.z*2+31.5
+  const cx=point.x*2+47.5,cy=point.y*2+15.5,cz=point.z*2+63.5
   const r=radius*2
   for(let z=Math.max(1,Math.ceil(cz-r));z<=Math.min(depth-2,cz+r);z++){
    for(let y=Math.max(1,Math.ceil(cy-r));y<=Math.min(height-2,cy+r);y++){
@@ -91,13 +92,13 @@ export function lampField(outside,amberGlow,glazing,rose,trees){
   if(!mat)return
   point.setFromMatrixPosition(node.matrixWorld)
   if(mat===amberGlow)pool(Math.max(3.1,node.scale.x*1.45),216)
-  else if(mat.map===glazing)pool(3.5,60)
-  else if(mat.map===rose)pool(5.2,82)
+  else if(mat.map===glass.pane)pool(3,82)
+  else if(mat.map===rose||mat.map===glass.big)pool(5.2,82)
  })
  // Rounded patches deepen the contact at the base of each support, the
  // underside of a projecting ledge, and the ground below a canopy.
  function shade(x,y,z,rx,ry,rz,strength){
-  const cx=x*2+47.5,cy=y*2+15.5,cz=z*2+31.5
+  const cx=x*2+47.5,cy=y*2+15.5,cz=z*2+63.5
   for(let k=Math.max(1,Math.ceil(cz-2*rz));k<=Math.min(depth-2,cz+2*rz);k++){
    const dz=((k-cz)/(2*rz))**2
    for(let j=Math.max(1,Math.ceil(cy-2*ry));j<=Math.min(height-2,cy+2*ry);j++){
@@ -122,17 +123,19 @@ export function lampField(outside,amberGlow,glazing,rose,trees){
    shade(s*x,.03,12.1,1.52,1.12,1.52,232)
    shade(s*x,7.65,12.1,1.1,.95,1.09,164)
   }
-  for(let i=-3;i<=3;i++){
-   const z=3.2*i
-   shade(s*8.05,0,z,1.9,1.32,1.58,196)
-   for(const y of [6.74,14.63,16])shade(s*7.86,y,z,1.31,.98,3.9,141)
+ }
+ for(const {side,edge,piers} of elevations){
+  const face=edge+Math.sign(edge)*.64
+  for(const u of piers){
+   const x=side?face:u,z=side?u:face
+   shade(x,0,z,1.84,1.32,1.85,196)
+   for(let i=1;i<=levels;i++)shade(x,i*rise-.23,z,side?1.3:5,.74,side?5:1.3,139)
   }
  }
  for(let x=-7;x<=7;x+=2){
   shade(x,.03,9.95,3,1.16,2.6,188)
   shade(x,7.68,10.31,3,2.9,3.1,178)
-  shade(x,0,-10.48,3.3,1.5,2.1,182)
-  for(const y of [6.74,14.63,16])shade(x,y,-10.53,3.7,.98,1.32,145)
+  shade(x,0,back-.5,3.3,1.5,2.1,182)
  }
  const map=new T.Data3DTexture(bytes,width,height,depth)
  map.format=T.RGFormat

@@ -70,6 +70,7 @@ async function checkBindings(page){
  const style=({color,height,thickness})=>[color,height,thickness]
  assert.deepEqual(saved.map(style),[23,8,11].map(i=>style(full[i])))
  assert(new Set(full.map(v=>v.thickness)).size>10)
+ assert(full.every(b=>b.thickness>=.07&&b.thickness<.14))
  for(const group of [full,saved]){
   group.forEach(({x,y,thickness,height},i)=>{
    const left=x-thickness/2
@@ -81,6 +82,95 @@ async function checkBindings(page){
   })
  }
  console.log('Consistent bindings, left alignment, tier heights and spine clearance passed')
+}
+// Measure the finished window transforms on either wall face, including
+// the orientation reversal along each side of the building.
+async function checkWindows(page){
+ const [inside,outside]=await page.evaluate(async()=>{
+  const T=await import('./vendor/three.module.min.js')
+  const {clerestory}=await import('./craft.js')
+  const {wall,back,front}=await import('./levels.js')
+  const glass={big:new T.Texture(),pane:new T.Texture()},rose=new T.Texture()
+  const plane=new T.PlaneGeometry(),noop=()=>{}
+  const results=[false,true].map(outer=>{
+   const room=new T.Group(),resources=[]
+   function own(value){resources.push(value);return value}
+   function print(group,map,w,h,x,y,z){
+    const m=new T.Mesh(plane,own(new T.MeshBasicMaterial({map})))
+    m.position.set(x,y,z);m.scale.set(w,h,1);group.add(m);return m
+   }
+   clerestory({room,outer,glass,rose,own,print,shape:noop,cyl:noop,box:noop,flush:noop,flare:noop})
+   room.updateMatrixWorld()
+   const openings=[]
+   room.traverse(m=>{
+    if(!m.isMesh)return
+    const {x,y,z}=m.getWorldPosition(new T.Vector3())
+    const side=Math.abs(x)>wall-1
+    const face=side?Math.sign(x)*wall:z>0?front:back
+    const depth=side?x:z
+    if((Math.abs(depth)>Math.abs(face))!==outer)throw Error('Window on wrong face')
+    const kind=m.material.map===rose?'rose':m.material.map===glass.big?'index':'desk'
+    openings.push([kind,face,+(side?z:x).toFixed(2),+y.toFixed(2),m.scale.x,m.scale.y])
+   })
+   resources.forEach(r=>r.dispose())
+   return openings.sort()
+  })
+  for(const r of [plane,glass.big,glass.pane,rose])r.dispose()
+  return results
+ })
+ assert.deepEqual(outside,inside)
+ assert.equal(inside.length,58)
+ assert.equal(new Set(inside.map(a=>a.join(','))).size,58)
+ assert.equal(inside.filter(a=>a[0]==='desk').length,56)
+ console.log('All 58 interior and exterior window positions match')
+}
+async function routes(page){
+ const checks=await page.evaluate(async()=>{
+  const {eye,rise,bays,levelAt,landing,walkHeight}=await import('./levels.js')
+  const errors=[]
+  for(const s of [-1,1]){
+   for(const stride of [.04,.26]){
+    let y=eye,z=6.35
+    const seen=new Set()
+    for(let j=0;j<=40;j++)if(walkHeight(s*5.35*j/40,z,y)!==eye)errors.push('entry')
+    for(const dir of [-1,1])for(let i=0;i<Math.round(27/stride);i++){
+     z+=stride*dir
+     const next=walkHeight(s*5.35,z,y)
+     if(!next||Math.abs(next-y)>.17)errors.push('discontinuity')
+     y=next;seen.add(levelAt(y))
+    }
+    if(seen.size!==4||y!==eye)errors.push('round trip')
+   }
+   if(walkHeight(s*6.61,2,eye)||walkHeight(s*5,1,eye+rise))errors.push('stair guard')
+  }
+  for(let i=0;i<4;i++){
+   const [x,z,,h]=landing(i)
+   if(walkHeight(x,z,h+eye)!==h+eye)errors.push('landing')
+   if(i&&walkHeight(0,0,h+eye))errors.push('atrium')
+   for(let j=-70;j<=70;j++)if(!walkHeight(j/10,i?-20.99:-19.7,h+eye))errors.push('bridge')
+  }
+  for(const [x,z,a,h] of bays){
+   if(walkHeight(x,z,h+eye))errors.push('case')
+   for(const offset of [-1.7,0,1.7])for(const d of [3.52,-3.42]){
+    if(walkHeight(x+d*Math.sin(a),z+offset,h+eye)!==h+eye)errors.push('aisle')
+   }
+  }
+  return [...new Set(errors)]
+ })
+ assert.deepEqual(checks,[])
+ await page.click('#floor-jump')
+ assert.equal(await page.locator('.pair .vacant').count(),5)
+ await page.click('.floor-nav button:has-text("Floor 2")')
+ await page.click('.visit')
+ await page.waitForSelector('#floor-jump:has-text("Floor 2")')
+ // This landing faces east, so strafing left climbs the next two runs.
+ for(const [key,f] of [['a',4],['d',1]]){
+  await page.keyboard.down(key)
+  await page.waitForSelector('#floor-jump:has-text("Floor '+f+'")')
+  await page.keyboard.up(key)
+ }
+ await page.click('#home')
+ console.log('Stair travel, landings, balcony guards, rear bridges and all 64 approaches passed')
 }
 // Sample the 1100 x 700 desktop view. Broad averages tolerate moving
 // pages and stars. In the hall, look straight up from the entrance.
@@ -104,11 +194,9 @@ async function lighting(p,view='exterior'){
   // At maximum pitch from the arrival point, the sun sits under the dome lantern.
   if(view==='dome')return {sun:mean(539,284,22,22),glass:mean(408,270,64,62)}
   if(view==='hall'){
-   // The dust in front of the sign changes with daylight. Measure the
-   // difference between the lettering and the backing through that haze.
-   const label=brightness(695,404,78,11).sort()
-   return {side:mean(142,405,12,76),gallery:mean(420,322,20,58),
-    spill:mean(161,574,84,12),contrast:label[Math.floor(label.length*.95)]-label[Math.floor(label.length*.2)]}
+   const label=brightness(500,497,99,16).sort()
+   return {side:mean(319,448,12,30),gallery:mean(530,272,40,12),
+    contrast:label[Math.floor(label.length*.95)]-label[Math.floor(label.length*.2)]}
   }
   return {facade:mean(460,147,180,254),sky:(mean(0,90,385,184)+mean(715,90,385,184))/2}
  },{encoded:png.toString('base64'),view})
@@ -117,7 +205,7 @@ try{
  const {page:p,traffic,mode}=await tab()
  assert.deepEqual(await p.locator('#mode label').allTextContents(),['Lite','Full'])
  await p.click('#list')
- assert(!traffic.some(path=>/three|hall|architecture|craft|daylight|firmament/.test(path)))
+ assert(!traffic.some(path=>/three|hall|architecture|craft|daylight|firmament|levels/.test(path)))
  assert.equal(await p.locator('#filter option').count(),4)
  await p.focus('#mode :checked')
  await p.keyboard.press('ArrowRight');await p.waitForSelector('#loading')
@@ -207,14 +295,14 @@ try{
  await p.clock.setFixedTime(new Date(2026,11,12,12))
  await p.evaluate(async()=>{for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)})
  const dayHall=await lighting(p,'hall')
- for(const key of ['side','gallery','spill']){
+ for(const key of ['side','gallery']){
   assert(dayHall[key]>nightHall[key]*1.16,'Daylight should brighten '+key)
  }
- assert(Math.min(dayHall.contrast,nightHall.contrast)>90,'Shelf lettering should stand out day and night')
- console.log('Side glass, rear gallery, floor and sign passed',dayHall,nightHall)
+ assert(Math.min(dayHall.contrast,nightHall.contrast)>90,'Directory lettering should stand out day and night')
+ console.log('Window glass on two floors and directory sign passed',dayHall,nightHall)
  async function look(dx,dy){
-  await p.mouse.move(780,320);await p.mouse.down()
-  await p.mouse.move(780+dx,320+dy);await p.mouse.up()
+  await p.mouse.move(500,320);await p.mouse.down()
+  await p.mouse.move(500+dx,320+dy);await p.mouse.up()
  }
  await look(0,-300)
  const vault=await lighting(p,'dome')
@@ -222,11 +310,13 @@ try{
  console.log('Celestial dome and return to entrance passed',vault)
  await treeDetail(p)
  await checkBindings(p)
+ await checkWindows(p)
  await p.click('#home')
- // From the entrance, aim at the exposed side of CSC 155, outside the
- // original spine plane. A moving hit box used to lose this stationary ray.
- await look(-100,49)
- await p.mouse.move(285,364)
+ await routes(p)
+ // The single-book approach looks along the exposed right side of CSC 155.
+ await p.click('#directory')
+ await p.locator('.pair .shelf').first().click()
+ await p.mouse.move(566,354)
  await p.waitForSelector('#guide:has-text("CSC 155")',{timeout:3000})
  assert(await p.locator('#guide').evaluate(async guide=>{
   const start=performance.now()
@@ -236,7 +326,7 @@ try{
   }
   return true
  }),'A stationary cursor should keep the same book open')
- await p.mouse.click(285,364)
+ await p.mouse.click(566,354)
  assert.equal(await p.textContent('#contents h2'),'Operating Systems')
  await p.keyboard.press('Escape')
  await p.click('#directory')
@@ -246,14 +336,14 @@ try{
  await physics.click()
  // Titles sort before course codes. Check the exposed left edge and
  // the two adjoining books from the same fixed view.
- for(const [x,title] of [[259,'Light & Geometric Optics'],[308,'Physics Laboratory'],[356,'Probability']]){
+ for(const [x,title] of [[232,'Light & Geometric Optics'],[252,'Physics Laboratory'],[272,'Probability']]){
   await p.mouse.click(x,380)
   await p.waitForSelector('#contents .folio')
   assert.equal(await p.textContent('#contents h2'),title)
   await p.keyboard.press('Escape')
  }
  // Turn from the Physics bay to the open index below the stained glass.
- await look(-186,19)
+ await look(384,5)
  await p.keyboard.press('Enter')
  await p.waitForSelector('#contents input[type=search]',{timeout:3000})
  assert.equal(await p.textContent('#contents h2'),'Find a subject')
@@ -262,7 +352,7 @@ try{
  await p.keyboard.down('w');await p.waitForTimeout(850);await p.keyboard.up('w')
  await p.keyboard.press('Enter')
  await p.waitForSelector('#panel[open]')
- await p.click('#contents button')
+ await p.locator('.pair .shelf').first().click()
  await p.mouse.move(550,350)
  await p.waitForTimeout(800)
  assert.match(await p.textContent('#guide'),/CSC 155/)
@@ -283,16 +373,16 @@ try{
  await p.click('#contents button')
  await p.keyboard.press('Escape')
  await p.click('#marks')
- assert.match(await p.textContent('#contents button'),/0 books/)
+ assert.match(await p.textContent('#contents button'),/Empty/)
  await p.keyboard.press('Escape')
- await p.click('#directory');await p.click('#contents button')
+ await p.click('#directory');await p.locator('.pair .shelf').first().click()
  await p.keyboard.press('Enter');await p.click('#contents button')
  await p.keyboard.press('Escape')
  await mode('light');await p.click('#saved')
  assert.equal(await p.textContent('#cards h3'),'Operating Systems')
  assert.equal(await p.evaluate(()=>localStorage['noesis.rows']),'true')
  await mode('full');await p.click('#doors');await p.click('#skip');await p.waitForSelector('#outside')
- await p.click('#directory');await p.click('#contents button')
+ await p.click('#directory');await p.locator('.pair .shelf').first().click()
  await p.keyboard.press('Enter')
  await p.waitForSelector('#contents img')
  await p.evaluate(()=>document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
@@ -339,8 +429,16 @@ try{
  await large.keyboard.press('Escape')
  await large.click('#directory')
  assert.match(await large.textContent('#contents button:has-text("Saved bookcase")'),/27 books/)
- await large.click('#contents button')
- for(const [x,y,i] of [[258,225,0],[489,225,4],[690,225,8],[255,380,9],[451,380,13],[257,535,18],[646,535,26]]){
+ assert.match(await large.locator('.pair .shelf').first().textContent(),/54 books/)
+ await large.locator('.pair .shelf').first().click()
+ for(const [x,y,i] of [[231,225,0],[327,225,4],[413,225,8],[230,380,9],[308,380,13],[230,535,18],[393,535,26]]){
+  await large.mouse.click(x,y)
+  await large.waitForSelector('#contents img')
+  assert.ok((await large.textContent('#contents h2')).startsWith('Orbit '+i+' '))
+  await large.keyboard.press('Escape')
+ }
+ await large.click('#directory');await large.locator('.reverse').first().click()
+ for(const [x,y,i] of [[220,211,27],[389,535,53]]){
   await large.mouse.click(x,y)
   await large.waitForSelector('#contents img')
   assert.ok((await large.textContent('#contents h2')).startsWith('Orbit '+i+' '))
@@ -353,8 +451,12 @@ try{
  await large.waitForSelector('#contents img')
  assert.match(await large.textContent('#contents h2'),/^Orbit 199 /)
  await large.close()
- console.log('200 repositories, one room, eight three-tier bookcases and final book passed')
+ console.log('200 repositories, paired A/B cases, Saved pages and final book passed')
  repos.push(...['CSC155','Phy071.1','Phy081','Phy124','UTS'].map(name=>({name,topics:[],has_pages:true})))
+ for(let i=0;i<32;i++){
+  repos.push({name:'Zenith'+i,topics:['field-zenith-'+i],has_pages:true})
+  items.push({id:'repo:zenith'+i,title:'Zenith volume '+i,code:'ZEN '+i,art:'library'})
+ }
  items.push({id:'link:0',code:'EXT',title:'Independent resource',url:'https://example.org/manual',field:'Astronomy',art:'library',description:'Test'})
  items.push({id:'repo:phy081',hidden:true},{id:'repo:csc155',url:'https://example.org/change'})
  const {page:m}=await tab({isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}},items,repos)
@@ -389,15 +491,33 @@ try{
  await m.waitForSelector('#stick')
  await m.tap('#home')
  await m.tap('#directory')
- assert.equal(await m.locator('#contents .shelf').count(),20)
- assert.equal(await m.locator('#contents .floor-guide').count(),3)
+ assert.equal(await m.locator('#contents .shelf').count(),10)
+ assert.equal(await m.locator('#contents .floor-guide').count(),1)
  assert(await m.locator('#panelTitle').evaluate(el=>el.offsetHeight<45))
  await m.tap('.floor-guide summary')
  assert(await m.locator('.map-key').first().isVisible())
  assert(await m.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth))
  await m.tap('.floor-guide summary')
  assert.equal(await m.locator('#contents button:has-text("Independent resource")').count(),1)
- await m.tap('#contents button:has-text("Astronomy · 15")')
+ await m.tap('.floor-nav button:has-text("Floor 4")')
+ assert.equal(await m.locator('.pair .shelf').count(),8)
+ assert.equal(await m.locator('.floor-nav select option').count(),2)
+ await m.tap('.pair .shelf')
+ await m.waitForSelector('#floor-jump:has-text("Floor 4")')
+ await m.tap('#floor-jump')
+ await m.tap('.floor-nav button:has-text("Floor 2")')
+ await m.tap('.pair .shelf')
+ await m.waitForSelector('#floor-jump:has-text("Floor 2")')
+ for(const [id,floor] of [[16,4],[31,2]]){
+  await m.tap('#find')
+  await m.fill('#contents input','ZEN '+id)
+  await m.tap('#matches button:has-text("Go to shelf")')
+  await m.waitForSelector('#floor-jump:has-text("Floor '+floor+'")')
+  await m.touchscreen.tap(195,422)
+  await m.waitForSelector('#contents .folio')
+  assert.equal(await m.textContent('#contents h2'),'Zenith volume '+id)
+  await m.tap('#dismiss')
+ }
  await m.tap('#find')
  await m.fill('#contents input','NEW 400')
  await m.tap('#matches button:has-text("Go to shelf")')

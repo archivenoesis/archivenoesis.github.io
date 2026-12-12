@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-
+import {front as entry,back,wall,rise,levels,elevations,windowSize,indexWindow,entranceRose,turrets} from './levels.js'
 const pi=Math.PI,tau=pi*2
 
 // The recess below the great window. All of the gilt lines, star fields
@@ -440,42 +440,70 @@ export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,r
  shape(ball,gold,0,24.08,centerZ,.47,.47,.47)
  // A slate transept covers the rear of the roof. Stone voussoirs frame a
  // clock on the gable and dormers rise out of both pitches.
- box(dark,0,16.34,-.26,15.84,.23,20.53)
+ const rear=back-.7,front=entry+.65,span=front-rear,mid=(front+rear)/2
+ box(dark,0,16.26,mid,wall*2+1.62,.29,span)
  const length=Math.hypot(rise,run),angle=Math.atan2(rise,run)
- const pitch=own(new T.BoxGeometry(length,.17,8.85))
+ const extent=-2-rear
+ const pitch=own(new T.BoxGeometry(length,.17,extent+.33))
  const slates=own(copper.clone())
- slates.repeat.set(1.29,1.7);slates.needsUpdate=true
+ slates.repeat.set(1.29,extent/5);slates.needsUpdate=true
  const slate=weather(own(new T.MeshPhongMaterial({map:slates,color:0xb8bdd4,specular:0x354759,shininess:18})))
  const profile=new T.Shape()
  profile.moveTo(-run,0);profile.lineTo(0,rise);profile.lineTo(run,0);profile.closePath()
- const gable=new T.Mesh(own(new T.ExtrudeGeometry(profile,{depth:8.54,bevelEnabled:false})),weather(own(new T.MeshLambertMaterial({color:blue}))))
- gable.position.set(0,eave-.04,-10.56);outside.add(gable)
+ const gable=new T.Mesh(own(new T.ExtrudeGeometry(profile,{depth:extent,bevelEnabled:false})),weather(own(new T.MeshLambertMaterial({color:blue}))))
+ gable.position.set(0,eave-.04,rear);outside.add(gable)
+ // Each gallery has its own pitched copper roof flanking the clock gable.
+ const wing=own(new T.BoxGeometry(5.24,.15,span+.32))
+ const wingMat=weather(own(new T.MeshPhongMaterial({map:slates,color:0x8aa3ab,specular:0x537075,shininess:14})))
  for(const s of [-1,1]){
-  const roof=new T.Mesh(pitch,slate)
-  roof.position.set(s*run/2,eave+rise/2,-6.29);roof.rotation.z=-s*angle;outside.add(roof)
-  for(let j=0;j<17;j++)box(patina,s*run/2,16.57+rise/2,-10.6+j*.54,length,.07,.058,0,0,-s*angle)
-  for(const [y,h,tint] of [[16.37,.24,stone],[16.53,.057,gold],[16.7,.046,gold]]){
-   box(tint,s*run/2,y+rise/2,-10.71,length+.43,h,.38,0,0,-s*angle)
+  for(const k of [-1,1]){
+   const x=s*(12.24+k*2.48)
+   const roof=new T.Mesh(wing,wingMat)
+   roof.position.set(x,17.01,mid);roof.rotation.z=-s*k*.259;outside.add(roof)
+   for(const z of [front+.14,rear-.14]){
+    box(stone,x,16.97,z,5.31,.24,.32,0,0,-s*k*.259)
+    box(gold,x,17.106,z,5.37,.044,.35,0,0,-s*k*.259)
+   }
+   box(blue,x,16.61,mid,5,.54,span,0,0,-s*k*.259)
+   for(let j=0;j<30;j++)box(patina,x,17.097,rear+j*span/29,5.24,.034,.049,0,0,-s*k*.259)
   }
-  for(let j=0;j<12;j++)box(stone,s*(j+.5)*.61,16.44+(11-j)*.12,-10.59,.143,.22+j*.24,.12)
-  for(let j=0;j<3;j++){
-   const z=-9.45+j*1.9
+  box(patina,s*12.24,17.68,mid,.21,.18,span+.48)
+  box(gold,s*12.24,17.79,mid,.087,.059,span+.5)
+  for(const z of [front,rear]){
+   for(let i=-11;i<=11;i++){
+    box(blue,s*(12.24+i*.399),16.35,z,.4,2.16-.18*Math.abs(i),.15)
+    if(Math.abs(i)>1)box(stone,s*(12.24+i*.399),16.51,z+Math.sign(z)*.087,.085,(12-Math.abs(i))*.084,.06)
+   }
+   shape(band,gold,s*12.24,16.78,z+Math.sign(z)*.104,.42,.42,1.74)
+   box(gold,s*12.24,16.78,z+Math.sign(z)*.123,.32,.32,.09,0,0,pi/4)
+   cyl(gold,s*12.24,17.98,z,.069,.64,.069)
+   shape(ball,gold,s*12.24,18.33,z,.23,.29,.23)
+  }
+  const roof=new T.Mesh(pitch,slate)
+  roof.position.set(s*run/2,eave+rise/2,rear+extent/2);roof.rotation.z=-s*angle;outside.add(roof)
+  for(let j=0;j<extent/.77;j++)box(patina,s*run/2,16.57+rise/2,rear+j*.77,length,.07,.058,0,0,-s*angle)
+  for(const [y,h,tint] of [[16.37,.24,stone],[16.53,.057,gold],[16.7,.046,gold]]){
+   box(tint,s*run/2,y+rise/2,rear-.15,length+.43,h,.38,0,0,-s*angle)
+  }
+  for(let j=0;j<12;j++)box(stone,s*(j+.5)*.61,16.44+(11-j)*.12,rear-.03,.143,.22+j*.24,.12)
+  for(let j=0;j<5;j++){
+   const z=rear+2.4+j*3.88
    box(blue,s*5.68,17.61,z,1.6,1.04,1.17)
    box(lit,s*6.49,17.63,z,.035,.72,.79)
    for(let k=-1;k<=1;k++)box(stone,s*6.52,17.63,z+k*.42,.12,.93,.073)
    for(const k of [-1,1])box(patina,s*5.72,18.32,z+k*.37,1.92,.12,.93,k*.53)
    box(gold,s*6.51,17.15,z,.17,.082,1.37)
   }
-  for(const [x,z] of [[7.55,-9.93],[7.67,-1.69],[7.67,1.85]]){
+  for(const [x,z] of [[7.55,back],[7.67,-1.69],[7.67,1.85]]){
    box(stone,s*x,16.87,z,.68,1.13,.68)
    cyl(gold,s*x,17.47,z,.86,.12,.86)
    shape(spire,patina,s*x,18.42,z,.9,1.8,.9)
    shape(ball,gold,s*x,19.36,z,.19,.25,.19)
   }
   // Projecting cornices and alternating brass balusters along the eaves.
-  for(const y of [16.59,17.11])box(y>17?gold:stone,s*8,y,-.31,.21,.085,20.24)
-  for(let k=0;k<=80;k++)cyl(k%4?patina:stone,s*8,16.85,k/4-10.31,k%4?.054:.14,.5,k%4?.054:.14)
-  for(const [x,z,h,r] of [[7.6,5,14.12,1.1],[7.9,-4,17.42,1.32],[6.36,9.3,16.96,1.54]]){
+  for(const y of [16.36,16.94])box(y>16.7?gold:stone,s*17.43,y,mid,.21,.085,span)
+  for(let k=0;k<=96;k++)box(k%4?patina:stone,s*17.43,16.65,rear+span*k/96,.079,.54,k%4?.054:.14)
+  for(const [x,z,h,r] of turrets){
    for(let i=0;i<5;i++){
     const d=r*(2.34-i*.405)
     cyl(i%2?patina:gold,s*x,h+.16+i*r*.69,z,d,.068,d)
@@ -496,23 +524,23 @@ export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,r
   }
  })
  const clock=new T.Mesh(own(new T.CircleGeometry(1.12,64)),own(new T.MeshBasicMaterial({map:dial})))
- clock.rotation.y=pi;clock.position.set(0,roofProfile.clockY,-10.83);outside.add(clock)
- for(const r of [1.14,1.23,1.3])shape(band,gold,0,roofProfile.clockY,-10.85,r,r,5)
+ clock.rotation.y=pi;clock.position.set(0,roofProfile.clockY,rear-.27);outside.add(clock)
+ for(const r of [1.14,1.23,1.3])shape(band,gold,0,roofProfile.clockY,rear-.29,r,r,5)
  // Stone path, coping and lamps around the rear gardens.
  for(const s of [-1,1]){
-  for(let j=0;j<31;j++){
-   const z=-10.9+j*.78
-   box(0x897b6d,s*9.44,.022,z,2.26,.028,.025)
-   for(const x of [8.76,10.42])box(0x776252,s*x,.029,z,.09,.037,.77)
+  for(let j=0;j<47;j++){
+   const z=back-1.6+j*.78
+   box(0x897b6d,s*18.48,.022,z,2.26,.028,.025)
+   for(const x of [17.65,19.4])box(0x776252,s*x,.029,z,.09,.037,.77)
    if(j%5)continue
-   const x=s*10.39
+   const x=s*19.39
    box(blue,x,.35,z,.35,.69,.35)
    box(gold,x,.71,z,.46,.065,.46)
    shape(ball,lit,x,.94,z,.27,.45,.27)
    warm(x,.98,z,2.4)
   }
   for(let i=0;i<220;i++){
-   const x=s*(10.92+rnd()*5),z=rnd()*20-10,y=.32+rnd()*.62
+   const x=s*(19.84+rnd()*2.35),z=rnd()*30-21.5,y=.32+rnd()*.62
    shape(rockGeometry,[0x213e37,0x42563e,0x567056,0x3d5348][i%4],x,-.42+y*.36,z,1+rnd(),y*1.4,.88+rnd(),0,i)
    if(i%3===0)shape(rockGeometry,i%2?0xd3a575:0xbda4cb,x,y-.25,z,.12,.24,.12)
   }
@@ -523,7 +551,7 @@ export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,r
 export function innerRoof({room,own,paint,chart,shape,box,band,ball,wood,gold,flare,effects,glow}){
  const {centerZ,spring,radius,height,eave,run,rise}=roofProfile
  const R=radius-.71,base=spring-.52,deck=eave-.51
- const join=centerZ-R-.2,back=-9.43,front=9.18,half=7.05,lit=0xffe6ab
+ const join=centerZ-R-.2,front=entry-.02,half=7.05,lit=0xffe6ab
  // Match the exterior ellipsoid. Project the chart along the vertical
  // axis so the zenith stays closed and no seam cuts through a figure.
  const cap=own(new T.SphereGeometry(R,64,18,0,tau,0,pi/2))
@@ -631,16 +659,19 @@ export function innerRoof({room,own,paint,chart,shape,box,band,ball,wood,gold,fl
   const wall=new T.Mesh(end,trim);wall.position.z=z;room.add(wall)
  }
  const slant=half/Math.cos(angle)
+ const tiles=Math.round(span/(slant*.6))
+ panels.wrapT=T.RepeatWrapping;panels.repeat.y=tiles
  const panel=own(new T.PlaneGeometry(slant,span))
  const enamel=own(new T.MeshBasicMaterial({map:panels,side:T.DoubleSide}))
  for(const s of [-1,1]){
   const ceiling=new T.Mesh(panel,enamel)
   ceiling.position.set(s*half/2,(ridge+edge)/2,mid)
   ceiling.rotation.set(pi/2,0,-s*angle,'ZXY');room.add(ceiling)
-  box(wood,s*6.94,15.6,0,.32,.77,18.8)
-  for(const y of [15.21,15.73,15.9])box(gold,s*6.76,y,0,.09,.055,18.8)
+  for(const y of [15.21,15.73,15.9])box(gold,s*6.76,y,(front+back)/2,.09,.055,front-back)
+  box(wood,s*6.94,15.6,(front+back)/2,.32,.77,front-back)
   box(wood,s*6.97,deck,mid,.2,.8,span)
-  for(const z of [back+.12,join-.12]){
+  for(let i=0;i<=tiles;i++){
+   const z=back+.12+(span-.24)*i/tiles
    box(wood,s*half/2,(ridge+edge)/2-.1,z,slant,.19,.23,0,0,-s*angle)
    box(gold,s*half/2,(ridge+edge)/2-.2,z,slant,.047,.24,0,0,-s*angle)
   }
@@ -669,16 +700,55 @@ export function innerRoof({room,own,paint,chart,shape,box,band,ball,wood,gold,fl
  }
 }
 
-// The inner gallery reveals line up with the lower arches in the outer wall.
-export const galleryWindows={spacing:3.2,width:1.12,side:[-4.8,-1.6,1.6,4.8],rear:[-3.2,3.2]}
-
-// Leaded glass and structural tracery are separate. The wheel and rose have
-// equal horizontal and vertical scale even in very tall windows.
-export function clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,gold,ivory,flare,effects,blueHaze}){
+// Use the same glass on both faces of the wall. The reading bays get a
+// restrained pair of lights. Only the tall window over the index has a wheel.
+export function libraryGlass(paint){
  let seed=114
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
- const bronze=0x736047,slate=0x484353
- const glass=(width,height,roseY,count,slender=false)=>paint(width,height,(c,w,h)=>{
+ const pane=paint(448,512,(c,w,h)=>{
+  c.translate(w/2,0)
+  const r=w*.466
+  c.beginPath();c.moveTo(-r,h);c.lineTo(-r,w*.56)
+  c.quadraticCurveTo(-r,w*.19,0,w*.022)
+  c.quadraticCurveTo(r,w*.19,r,w*.56);c.lineTo(r,h);c.closePath();c.clip()
+  const sky=c.createLinearGradient(0,0,0,h)
+  for(const [at,color] of [[0,'#16325c'],[.35,'#669bbd'],[.65,'#c7e1eb'],[.91,'#f2cc92'],[1,'#a76540']])sky.addColorStop(at,color)
+  c.fillStyle=sky;c.fillRect(-w/2,0,w,h)
+  c.lineWidth=2;c.strokeStyle='#19273d9e'
+  for(let i=-7;i<=7;i++)for(let j=0;j<=10;j++){
+   const x=i*34,y=j*56+Math.abs(i%2)*28
+   c.beginPath();c.moveTo(x-34,y);c.lineTo(x,y-28);c.lineTo(x+34,y);c.lineTo(x,y+28);c.closePath()
+   c.fillStyle=['#fffdd727','#80abbe31','#44578424','#ffde9831'][Math.floor(rand()*4)]
+   if(i===0||Math.abs(i)>5)c.fillStyle='#14244499'
+   c.fill();c.stroke()
+  }
+  for(const s of [-1,1]){
+   c.save();c.scale(s,1)
+   c.beginPath();c.moveTo(13,h);c.lineTo(13,239);c.quadraticCurveTo(13,183,102,134)
+   c.quadraticCurveTo(188,186,188,239);c.lineTo(188,h)
+   c.lineWidth=18;c.strokeStyle='#1c2841';c.stroke()
+   c.lineWidth=4;c.strokeStyle='#d9ac66';c.stroke()
+   for(const y of [272,418]){
+    c.fillStyle='#182030';c.fillRect(10,y-4,198,8)
+    c.translate(102,y);c.rotate(Math.PI/4)
+    c.fillStyle='#eac482';c.fillRect(-12,-12,24,24)
+    c.fillStyle='#285069';c.fillRect(-7,-7,14,14)
+    c.rotate(-Math.PI/4);c.translate(-102,-y)
+   }
+   c.restore()
+  }
+  c.translate(0,117)
+  for(const [r,color] of [[52,'#172436'],[46,'#c19b59'],[42,'#1c3652']]){
+   c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=color;c.fill()
+  }
+  for(let i=0;i<8;i++){
+   c.rotate(Math.PI/4)
+   c.beginPath();c.moveTo(-6,6);c.lineTo(0,i%2?36:26);c.lineTo(6,6);c.lineTo(0,0);c.closePath()
+   c.fillStyle='#f7d795';c.fill()
+  }
+ })
+ const big=paint(896,2048,(c,w,h)=>{
+  const roseY=536,count=16
   c.clearRect(0,0,w,h)
   c.translate(w/2,0)
   const peak=w*.56,r=w*.466
@@ -687,7 +757,8 @@ export function clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,g
   c.quadraticCurveTo(r,w*.19,r,peak);c.lineTo(r,h);c.closePath()
   c.lineWidth=w*.022;c.strokeStyle='#c79d56';c.stroke();c.clip()
   const g=c.createRadialGradient(0,roseY,0,0,roseY,h*.78)
-  ;['#e8f6ff','#75bcee','#344e91','#141f45','#091733'].forEach((s,i)=>g.addColorStop(i*.25,s))
+  const tones=['#fff7cd','#89c5df','#355581','#153355','#091733']
+  tones.forEach((s,i)=>g.addColorStop(i*.25,s))
   c.fillStyle=g;c.fillRect(-w/2,0,w,h)
   const diamond=(x,y,a,b,color)=>{
    c.beginPath();c.moveTo(x,y-b);c.lineTo(x+a,y);c.lineTo(x,y+b);c.lineTo(x-a,y);c.closePath()
@@ -734,7 +805,7 @@ export function clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,g
   circle(0,0,62,'#f7be62');circle(0,0,48,'#fcffe7')
   c.restore()
   // Uneven transmission and fine striations within each pane.
-  const flecks=slender?3200:26000
+  const flecks=Math.min(26000,Math.round(w*h/26))
   for(let j=0;j<flecks;j++){
    c.fillStyle=j%3?'#08236218':'#fffede30'
    c.fillRect((rand()-.5)*w,rand()*h,rand()*12,rand()*23)
@@ -743,22 +814,27 @@ export function clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,g
   ;['#03071dec','#0e133719','#e2feff12','#0e133719','#03071dec'].forEach((s,i)=>shade.addColorStop(i*.25,s))
   c.fillStyle=shade;c.fillRect(-w/2,0,w,h)
  })
- const big=glass(896,2048,536,16),small=glass(576,744,292,12),portal=glass(640,960,346,14)
- const narrow=glass(320,960,179,8,true),tint=new T.Color()
+ return {big,pane}
+}
+
+export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,band,ball,flush,gold,ivory,flare,effects,blueHaze}){
+ const {pane,big}=glass,tint=new T.Color()
+ const bronze=0x967044,slate=0x484353
  const archPath=new T.QuadraticBezierCurve3(new T.Vector3(-.47,-.56,0),new T.Vector3(-.47,-.19,0),new T.Vector3(0,-.022,0))
  const half=own(new T.TubeGeometry(archPath,10,.017,4,false))
  const ring=own(new T.TorusGeometry(1,.044,6,44))
  // Unit-width frames, grouped by wall to batch their mouldings together.
  function lancet(x,top,w,h,map,y,petals){
-  const pane=print(mount,map,w,h,x,top-h/2,0).material
-  pane.alphaTest=.4;pane.color=tint
-  if(map===narrow){
+  const mat=print(mount,map,w,h,x,top-h/2,0).material
+  mat.alphaTest=.4
+  if(!outer)mat.color=tint
+  if(map===pane){
    // Small windows share the painted tracery, with real recessed sills,
    // splayed jambs and an arch in front of the glass.
    const bottom=top-h,length=h-.56*w
    box(0x151828,x,top-h/2,-.062,w+.09,h+.08,.08)
    for(const s of [-1,1]){
-    shape(half,gold,x,top,.047,w,w,w,0,s<0?0:pi)
+    shape(half,outer?ivory:gold,x,top,.047,w,w,w,0,s<0?0:pi)
     box(bronze,x+s*w*.5,bottom+length/2,.089,.05,length,.22,0,s*.13)
     box(gold,x+s*w*.464,bottom+length/2,.046,.023,length,.035)
     box(gold,x+s*w*.513,bottom+length/2,.203,.026,length,.033)
@@ -799,50 +875,116 @@ export function clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,g
   }
   box(gold,x,top-.05,.18,.18,.18,.2,0,0,pi/4)
  }
- let mount
- for(const z of [-9.21,9.03]){
-  mount=new T.Group();mount.position.z=z;mount.rotation.y=z<0?0:pi;room.add(mount)
-  if(z<0){
-   lancet(0,13.68,4.51,10.75,big,536/896,16)
-   for(const x of galleryWindows.rear)lancet(x,6.33,galleryWindows.width,2.68,narrow)
-  }
-  else lancet(0,13.53,4.51,6.81,portal,346/640,14)
+ // Each solid panel is shallow enough to leave the walking aisle clear.
+ // The gilt rails line up with the dado, sill and balcony beams.
+ const trim=outer?ivory:0x855637,oak=0x432b28,ink=0x132033
+ function field(x,y,w,sconce=false){
+  box(outer?0x202e42:oak,x,y,.033,w,3.33,.083)
+  box(outer?0x293a50:ink,x,y+.21,.086,w-.25,2.53,.04)
   for(const s of [-1,1]){
-   lancet(s*4.25,13.08,3.08,3.94,small,292/576,12)
-   for(const x of [2.58,5.98]){
-    cyl(ivory,s*x,11.05,.28,.24,3.52,.24)
-    for(const h of [9.48,9.67,12.44,12.56])cyl(gold,s*x,h,.28,.34,.068,.34)
-    shape(ball,bronze,s*x,12.8,.28,.31,.65,.31)
-    shape(ball,gold,s*x,13.16,.28,.112,.19,.112)
+   box(trim,x+s*(w/2-.046),y,.107,.095,3.36,.158)
+   box(bronze,x+s*(w/2-.196),y+.21,.119,.026,2.34,.027)
+   box(bronze,x,y+.21+s*1.17,.119,w-.37,.03,.027)
+  }
+  box(trim,x,y-1.09,.12,w,.09,.124)
+  if(sconce){
+   box(gold,x,y-.07,.232,.115,.09,.254)
+   cyl(0xffe6ab,x,y+.18,.332,.13,.43,.13)
+   for(const h of [-.062,.42])cyl(gold,x,y+h,.332,.203,.067,.203)
+   const p=mount.localToWorld(new T.Vector3(x,y+.18,.41))
+   flare(effects,p.x,p.y,p.z,1.27)
+  }
+ }
+ function pier(x){
+  box(outer?0x283345:oak,x,7.97,.093,.62,15.88,.19)
+  for(let f=0;f<levels;f++){
+   const y=f*rise
+   cyl(ivory,x,y+1.95,.16,.4,3.68,.4)
+   for(const dx of [-.14,.14])box(bronze,x+dx,y+1.95,.299,.023,3.14,.031)
+   for(const h of [.21,3.62]){
+    box(trim,x,y+h,.17,.603,.166,.44)
+    box(gold,x,y+h+.083,.17,.62,.04,.46)
+   }
+  }
+ }
+ let mount
+ for(const bay of elevations){
+  const {edge,angle,side}=bay,rear=edge===back,front=edge===entry
+  mount=new T.Group()
+  mount.rotation.y=angle+(outer?0:pi)
+  const plane=edge+Math.sign(edge)*(outer ? .53 : -.14)
+  if(side)mount.position.x=plane
+  else mount.position.z=plane
+  room.add(mount)
+  const orientation=side?(outer?-side:side):1
+  const span=side?entry-back:2*wall
+  const mid=side?orientation*(back+entry)/2:0
+  // Leave the working doors and portico clear at the centre.
+  const runs=front?[[-11.97,9.42],[11.97,9.42]]:[[mid,span+.34]]
+  if(outer)for(const [x,w] of runs)box(0x27374e,x,8.08,-.282,w,16.21,.51)
+  // The cornices turn back before the great window. Carrying them
+  // straight across would cut the wheel and leadwork into strips.
+  const stop=indexWindow.width/2+.17
+  const ledges=rear?[-1,1].map(s=>[s*(wall+stop)/2,wall-stop]):runs
+  for(const [x,w] of ledges){
+   for(let i=0;i<=levels;i++){
+    const y=i*rise
+    box(outer?0x39475c:oak,x,y,.055,w,.31,.32)
+    box(trim,x,y+.13,.137,w,.087,.28)
+    box(gold,x,y-.131,.196,w,.042,.14)
+    if(outer&&i%2===0){
+     box(ivory,x,y+.225,.169,w,.14,.51)
+     box(ink,x,y-.252,.13,w,.12,.46)
+    }
+   }
+  }
+  for(const x of bay.piers)pier(x*orientation)
+  if(rear){
+   lancet(0,indexWindow.top,indexWindow.width,indexWindow.height,big,536/896,16)
+   for(const h of [0,levels*rise])box(trim,0,h,.065,stop*2,.32,.22)
+  }
+  if(front){
+   const {radius,y}=entranceRose
+   const disc=new T.Mesh(own(new T.CircleGeometry(radius,72)),own(new T.MeshBasicMaterial({map:rose})))
+   disc.position.set(0,y,outer ? .12 : .058);mount.add(disc)
+   for(const r of [radius,radius+.12,radius+.27])shape(band,gold,0,y,outer ? .23 : .112,r,r,3)
+   if(!outer){
+    disc.material.color=tint
+    for(const s of [-1,1])box(bronze,s*2.96,11.16,.088,.13,8.5,.19)
+    for(const h of [7.15,10.4,15.94])box(trim,0,h,.049,6.2,.13,.17)
+   }
+  }
+  for(let f=0;f<levels;f++){
+   const y=f*rise
+   for(const u of bay.panes){
+    const x=orientation*u,{sill,width,height}=windowSize
+    lancet(x,y+sill+height,width,height,pane)
+    box(trim,x,y+sill-.246,.037,width+.1,.4,.185)
+    box(gold,x,y+sill-.17,.123,width,.03,.035)
+    if(outer&&f){
+     box(ink,x,y+sill-.19,.363,width+.21,.13,.591)
+     box(gold,x,y+sill+.37,.579,width+.18,.058,.09)
+     for(let i=-5;i<=5;i++)box(ivory,x+i*.254,y+sill+.106,.575,.057,.52,.058)
+    }
+   }
+   for(const u of bay.panels){
+    if(front&&(outer||f===0))continue
+    if(side){
+     field(orientation*(u-.942),y+1.94,1.1)
+     field(orientation*(u+.942),y+1.94,1.1)
+     if(!outer){
+      box(gold,orientation*u,y+1.84,.424,.14,.086,.244)
+      cyl(0xffe6ab,orientation*u,y+2.11,.497,.132,.414,.132)
+      for(const h of [1.86,2.35])cyl(gold,orientation*u,y+h,.497,.197,.075,.197)
+      flare(effects,side*(wall-.7),y+2.11,u,1.44)
+     }
+    }else field(u,y+1.94,rear&&Math.abs(u)>7?1.86:3.24,rear&&!outer)
    }
   }
   flush(mount)
  }
- for(const s of [-1,1]){
-  mount=new T.Group();mount.position.x=s*6.87;mount.rotation.y=-s*pi/2;room.add(mount)
-  for(const x of [-5,0,5])lancet(x,14.25,3.68,4.72,small,292/576,12)
-  for(const x of galleryWindows.side)lancet(x,6.33,galleryWindows.width,2.68,narrow)
-  flush(mount)
-  // The lower light wells turn inward to the gaps between fixed bookcases.
-  mount=new T.Group();mount.position.x=s*6.28;mount.rotation.y=-s*pi/2;room.add(mount)
-  for(const x of [-2.5,2.5]){
-   lancet(x,2.94,.78,2.46,narrow)
-   box(slate,x,.22,.105,.91,.42,.37)
-   box(0x281e22,x,.247,.291,.74,.206,.025)
-   box(gold,x,.315,.31,.66,.014,.017)
-   box(gold,x,.179,.31,.66,.014,.017)
-   box(gold,x,.247,.316,.106,.106,.024,0,0,pi/4)
-   box(bronze,x,.079,.141,.99,.158,.44)
-   for(const sign of [-1,1]){
-    cyl(ivory,x+sign*.437,1.77,.272,.109,2.88,.109)
-    for(const y of [.51,2.51,2.99])cyl(gold,x+sign*.437,y,.272,.132,.066,.132)
-   }
-  }
-  flush(mount)
-  flare(effects,s*4.25,11.49,-8.82,3.95,blueHaze)
- }
- flare(effects,0,10.98,-8.76,6.8,blueHaze)
- return {tint,narrow}
+ if(!outer)flare(effects,0,10.98,back+.61,6.8,blueHaze)
+ return {tint,pane}
 }
 
 // Bake the fine twigs once. Crossed silhouettes and layered crowns give

@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js'
-import {architecture,bays,savedBay,caseSize,shelfLayout,bindingFor,drawFloorGuide} from './architecture.js'
+import {architecture,caseSize,shelfLayout,bindingFor,drawFloorGuide} from './architecture.js'
+import {bays,savedBay,levels,perFloor,landing,eye,levelAt,walkHeight} from './levels.js'
 import {skyClock} from './daylight.js'
 
 const alphabet=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
@@ -14,14 +15,25 @@ function sectionsFor(books){
   if(!fields.has(book.field))fields.set(book.field,[])
   fields.get(book.field).push(book)
  }
- const sections=[]
+ const sections=[],capacity=caseSize*2
+ function pair(label,items){
+  sections.push({label,books:items,number:sections.length+1,
+   sides:[bookcase(items.slice(0,caseSize)),bookcase(items.slice(caseSize))]})
+ }
  for(const field of [...fields.keys()].sort(alphabet.compare)){
   const items=fields.get(field).sort(byTitle)
-  for(let i=0;i<items.length;i+=caseSize){
-   const label=field+(items.length>caseSize?' · '+(i/caseSize+1):'')
-   sections.push(bookcase(items.slice(i,i+caseSize),{number:sections.length+1,label}))
+  for(let i=0;i<items.length;i+=capacity){
+   const label=field+(items.length>capacity?' · '+(i/capacity+1):'')
+   pair(label,items.slice(i,i+capacity))
   }
  }
+ // Retain the named disciplines in the directory even when no repository
+ // is assigned. Independent links are still listed and opened separately.
+ const names=new Set([...books.map(b=>b.field),...assets.map(a=>a.field)])
+ for(const name of [...names].sort(alphabet.compare)){
+  if(name&&name!=='Original collection'&&!fields.has(name))pair(name,[])
+ }
+ while(!sections.length||sections.length%bays.length)pair('Unassigned',[])
  return sections
 }
 
@@ -59,6 +71,10 @@ export function enter(api){
  let activeUntil=0,fast=0,hoverGrace=0
  function interact(){activeUntil=performance.now()+4000;wake()}
  const exterior=$('outside')
+ const floorButton=document.createElement('button')
+ floorButton.id='floor-jump';floorButton.hidden=true
+ $('hall').append(floorButton)
+ on(floorButton,'click',()=>directory())
  let orbiting=false,azimuth=0,elevation=frontElevation,zoom=1,returning=null,leaving=false
  const radius=()=>T.MathUtils.clamp(38/camera.aspect,62.5,69)
  const orbitLens=()=>Math.min(1,camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))*radius()/42)
@@ -88,7 +104,9 @@ export function enter(api){
  }
  function orbitView(){
   lens(1)
-  const distance=clampZoom(zoom)*radius(),r=distance*Math.cos(elevation)
+  // Ease around the deeper galleries while retaining the entrance framing.
+  const rear=(1-Math.cos(azimuth))*.5
+  const distance=clampZoom(zoom)*(radius()+13*rear),r=distance*Math.cos(elevation)
   camera.position.set(r*Math.sin(azimuth),2+distance*Math.sin(elevation),r*Math.cos(azimuth))
   camera.lookAt(0,2,0)
  }
@@ -134,8 +152,9 @@ export function enter(api){
   destination=null
   arrive()
   if(!target)return
-  const group=(target.saved?savedCases:sections).find(s=>target.id?s.books.some(b=>b.id===target.id):s.label===target.label)
-  if(group)jump(group,group.books.find(b=>b.id===target.book))
+  if(target.floor!=null)return visit(target.floor,target.room)
+  const group=(target.saved?savedCases:sections).find(s=>target.id?s.books.some(b=>b.id===target.id):s.number===target.number)
+  if(group)jump(group,group.books.find(b=>b.id===target.book),target.side)
  }
  on(exterior,'click',depart)
  on(door,'click',()=>faceFront(true))
@@ -160,6 +179,7 @@ export function enter(api){
   stick.firstElementChild.style.transform=''
  }
  function dispose(){
+  floorButton.remove()
   exterior.hidden=true;$('hall').classList.remove('orbiting')
   ac.abort();pause();stop();clock.dispose()
   panel.close();content.replaceChildren();world.replaceChildren()
@@ -189,16 +209,16 @@ export function enter(api){
   const a=el('a',title,parent);a.href=url;a.target='_blank';a.rel='noopener';return a
  }
  function turn(){camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()}
- function arrive(x=0,z=6.35,a=0){
+ function arrive(x=0,z=6.35,a=0,height=0){
   lens(0);interact()
   canvas.style.opacity=''
   ready=true;flight=1;stop();leaving=false;returning=null;setExterior(false)
   $('arrival').hidden=true;stick.hidden=guide.hidden=false
-  camera.position.set(x,1.65,z);yaw=a;pitch=z===6.35?.195:0;turn()
+  camera.position.set(x,eye+height,z);yaw=a;pitch=!height&&z===6.35?.195:0;turn()
   if(!panel.open)focus()
   wake()
  }
- let savedPage=0,savedCases=[]
+ let savedPage=0,savedCases=[],directoryFloor=0,directoryRoom=0
  function syncSaved(){
   const items=books().filter(b=>b.source&&saved.has(b.repo)).sort(byTitle)
   savedCases=[]
@@ -212,31 +232,39 @@ export function enter(api){
   page=index
   model.update(sections.slice(page*bays.length,(page+1)*bays.length),savedCases[savedPage])
  }
- function jump(section,book){
+ function visit(floor,room){
+  if(orbiting){
+   destination={floor,room,label:'Floor '+(floor+1)}
+   close();faceFront(false);return
+  }
+  changeRoom(Math.min(room,sections.length/bays.length-1))
+  close();arrive(...landing(floor))
+ }
+ function jump(section,book,side=0){
   const i=section.saved?savedCases.indexOf(section):sections.indexOf(section)
   if(i<0)return
   if(orbiting){
-   destination={saved:section.saved,label:section.label,id:(book||section.books[0])?.id,book:book?.id}
+   destination={saved:section.saved,label:section.label,number:section.number,side,id:(book||section.books[0])?.id,book:book?.id}
    close();faceFront(false);return
   }
   if(section.saved){savedPage=i;changeRoom(page)}
   else if(page!==Math.floor(i/bays.length))changeRoom(Math.floor(i/bays.length))
-  const [x,z,a]=section.saved?savedBay:bays[i%bays.length]
+  const [x,z,angle,height]=section.saved?savedBay:bays[i%bays.length]
+  if(book&&!section.saved)side=Number(section.books.indexOf(book)>=caseSize)
+  const face=section.saved?section:section.sides[side]
+  const a=angle+side*Math.PI,distance=section.saved?3.36:side?3.42:3.52
   close()
-  const distance=Math.min(4.6,Math.max(section.books.length===1?4.55:3.65,2.7/camera.aspect))
-  // A short case now starts on the left. Keep the first book in reach
-  // for keyboard users, and use its exact resting slot for search jumps.
-  const focusIndex=book?section.books.indexOf(book):section.books.length===1?0:-1
-  const target=section.layout[focusIndex]
-  const bias=target?.x??(camera.aspect<.8&&section.books.length<9?(section.layout.at(-1)?.x??0)/2:0)
-  const px=x+Math.sin(a)*distance,pz=z+Math.cos(a)*distance
-  const sx=T.MathUtils.clamp(px+Math.cos(a)*bias,-4.5,4.5)
-  const sz=T.MathUtils.clamp(pz-Math.sin(a)*bias,-6.95,7)
-  arrive(sx,sz,a)
+  const index=book?face.books.indexOf(book):face.books.length===1?0:-1
+  const target=face.layout[index]
+  // Keep both feet in the aisle. Rotate towards a selected volume, even
+  // at the far end of the row or when entering on a narrow screen.
+  const bias=target?.x??(camera.aspect<.85&&face.books.length?(face.layout[0].x+face.layout[Math.min(8,face.books.length-1)].x)/2:0)
+  const shift=target&&camera.aspect>=.85?bias*.22:bias
+  arrive(x+Math.sin(a)*distance+Math.cos(a)*shift,z+Math.cos(a)*distance-Math.sin(a)*shift,a,height)
   if(target){
-   const offset=target.x-(sx-px)*Math.cos(a)+(sz-pz)*Math.sin(a)
+   const offset=target.x-shift
    yaw=a-Math.atan2(offset,distance-.456)
-   pitch=Math.atan2(target.y-1.65,Math.hypot(distance-.456,offset))
+   pitch=Math.atan2(target.y-eye,Math.hypot(distance-.456,offset))
    turn()
   }
  }
@@ -258,29 +286,37 @@ export function enter(api){
   node(header,'p','',subtitle)
  }
  function shelf(section,index,parent=content){
-  const b=button('',()=>jump(section),parent)
-  b.className='shelf'+(section.saved?' personal':'')
+  const row=section.saved?parent:node(parent,'div','pair')
+  const b=button('',()=>jump(section),row)
+  b.className='shelf'+(section.saved?' personal':!section.books.length?' vacant':'')
   if(section.saved)symbol(b,'mark')
   else node(b,'span','number',String(index+1).padStart(2,'0'))
   node(b,'span','shelf-name',section.saved&&savedCases.length===1?'Saved bookcase':section.label)
   const n=section.books.length
-  node(b,'span','book-count',n+' '+(n===1?'book':'books'))
+  node(b,'span','book-count',n?n+' '+(n===1?'book':'books'):'Empty')
   node(b,'span','chevron','›').setAttribute('aria-hidden','true')
+  if(!section.saved){
+   b.setAttribute('aria-label',section.label+' · '+(n?n+' books':'Empty')+' · Side A')
+   const reverse=button('B',()=>jump(section,null,1),row)
+   reverse.className='reverse'+(n>caseSize?' filled':'')
+   const hint=section.label+' · Side B · '+(n>caseSize?(n-caseSize)+' books':'Empty')
+   reverse.title=hint;reverse.setAttribute('aria-label',hint)
+  }
   return b
  }
  function savedButtons(){
   for(const section of savedCases)shelf(section)
  }
- function roomIndex(room,items){
+ function roomIndex(room,floor,items){
   const group=node(content,'section','room-index')
   const list=node(group,'div','room-shelves')
-  const name='Room '+String(room+1).padStart(2,'0')
+  const name='Floor '+(floor+1)
   const title=el('h3',name,list)
-  title.id='room-'+room
+  title.id='floor-title'
   group.setAttribute('aria-labelledby',title.id)
   const rows=items.map(item=>shelf(item,item.number-1,list))
-  const personal=savedCases[savedPage]
-  if(sections.length<=bays.length&&savedCases.length===1)rows[bays.length]=shelf(personal,null,list)
+  const personal=floor===0?savedCases[savedPage]:null
+  if(personal&&savedCases.length===1)rows[perFloor]=shelf(personal,null,list)
   const fold=node(group,'details','floor-guide')
   fold.open=wideGuide.matches
   node(fold,'summary','','Floor plan')
@@ -291,7 +327,7 @@ export function enter(api){
   positions.forEach(({x,y,section},i)=>{
    if(!section)return
    const key=button('',()=>jump(section),drawing)
-   key.className='map-key'+(section.saved?' personal':'')
+   key.className='map-key'+(section.saved?' personal':!section.books.length?' vacant':'')
    key.style.left=x/928*100+'%';key.style.top=y/736*100+'%'
    key.setAttribute('aria-label','Visit '+section.label)
    if(section.saved)symbol(key,'mark')
@@ -304,14 +340,32 @@ export function enter(api){
    }
   })
  }
- function directory(){
+ function directory(floor=orbiting?0:levelAt(camera.position.y),room=page){
+  directoryFloor=floor
+  directoryRoom=room=Math.min(room,sections.length/bays.length-1)
   show('directory')
   const crest=node(content,'div','directory-title')
   node(crest,'h2','','Directory').id='panelTitle'
-  node(crest,'p','',orbiting?'Choose a shelf, then open the doors to visit it.':'Choose a shelf on the map or in the list.')
-  if(!books().length)el('p','No subjects available.')
-  for(let i=0;i<sections.length;i+=bays.length)roomIndex(i/bays.length,sections.slice(i,i+bays.length))
-  if(!sections.length||sections.length>bays.length||savedCases.length>1)savedButtons()
+  node(crest,'p','',orbiting?'Choose a shelf or floor, then open the doors.':'Select a shelf for side A or choose B for the reverse.')
+  const nav=node(content,'div','floor-nav')
+  if(sections.length>bays.length){
+   const select=node(nav,'select','')
+   select.setAttribute('aria-label','Room')
+   for(let i=0;i<sections.length/bays.length;i++)el('option','Room '+(i+1),select)
+   select.selectedIndex=room
+   select.onchange=()=>directory(floor,select.selectedIndex)
+  }
+  for(let i=0;i<levels;i++){
+   const tab=button('Floor '+(i+1),()=>{
+    directory(i,room);content.querySelector('[aria-pressed=true]').focus()
+   },nav)
+   tab.setAttribute('aria-pressed',i===floor)
+  }
+  const go=button('Visit floor '+(floor+1)+'  ›',()=>visit(floor,room),nav)
+  go.className='visit'
+  const start=room*bays.length+floor*perFloor
+  roomIndex(room,floor,sections.slice(start,start+perFloor))
+  if(floor||savedCases.length>1)savedButtons()
   const links=books().filter(b=>!b.source).sort(byTitle)
   if(links.length){
    el('h3','Independent links')
@@ -339,7 +393,7 @@ export function enter(api){
  on($('back'),'click',()=>{
   if(!previous)return
   const {from,value,offset,limit}=previous
-  if(from==='directory')directory()
+  if(from==='directory')directory(directoryFloor,directoryRoom)
   else search(onlySaved,value,limit)
   panel.scrollTop=offset
  })
@@ -421,7 +475,7 @@ export function enter(api){
   wake()
   sections=sectionsFor(books());syncSaved()
   changeRoom(Math.min(page,Math.max(0,Math.ceil(sections.length/bays.length)-1)))
-  if(view==='directory')directory()
+  if(view==='directory')directory(directoryFloor,directoryRoom)
   if(view==='search')search(onlySaved,query)
   if(view==='book'){
    const b=books().find(b=>b.id===selection)
@@ -430,7 +484,7 @@ export function enter(api){
  }
  on($('dismiss'),'click',close)
  on(panel,'cancel',e=>{e.preventDefault();close()})
- on($('directory'),'click',directory)
+ on($('directory'),'click',()=>directory())
  on($('find'),'click',()=>search())
  on($('marks'),'click',()=>search(true))
  on($('home'),'click',()=>{
@@ -442,7 +496,7 @@ export function enter(api){
   ray.setFromCamera(pointer,camera)
   const {origin,direction}=ray.ray
   const hit=model.hitTest(ray,held)
-  if(direction.z>0){
+  if(direction.z>0&&origin.y<eye+.1){
    const t=(9.86-origin.z)/direction.z
    if(t>0&&(!hit||t<hit.distance)&&Math.abs(origin.x+t*direction.x)<1.78&&Math.abs(origin.y+t*direction.y-2.8)<2.8)
     return {title:'Go outside',select:depart}
@@ -454,7 +508,7 @@ export function enter(api){
    const {book}=data
    return {book,volume:data.volume||hit.object,title:book.code+' · '+book.title,select:()=>details(book)}
   }
-  if(data.action==='shelf')return {title:data.section.label,select:()=>jump(data.section)}
+  if(data.action==='shelf')return {title:data.section.label+(data.section.saved?'':data.side?' · B':' · A'),select:()=>jump(data.section,null,data.side)}
   if(data.action==='plan'){
    const region=data.regions.find(r=>Math.abs(hit.uv.x*928-r.x)<132&&Math.abs((1-hit.uv.y)*736-r.y)<29)
    if(region?.section)return {title:region.section.label,select:()=>jump(region.section)}
@@ -560,11 +614,16 @@ export function enter(api){
   pitch=T.MathUtils.clamp(pitch+dt*(pressed('KeyR')-pressed('KeyF')),-1.25,1.25)
   const x=dx+pressed('KeyD')-pressed('KeyA'),z=dy+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
   const stride=dt*3.25/Math.max(1,Math.hypot(x,z)),p=camera.position
-  const valid=(x,z)=>Math.abs(x)<4.52&&z>-6.97&&z<7.04&&Math.hypot(x,z+3)>1.8
   const nx=p.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*stride,nz=p.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*stride
-  if(nz>=7.04&&Math.abs(nx)<1.45&&Math.cos(yaw)<-.5)return depart()
-  if(valid(nx,p.z))p.x=nx
-  if(valid(p.x,nz))p.z=nz
+  if(p.y===eye&&nz>=7.69&&Math.abs(nx)<1.45&&Math.cos(yaw)<-.5)return depart()
+  if(nx!==p.x){
+   const h=walkHeight(nx,p.z,p.y)
+   if(h!=null){p.x=nx;p.y=h}
+  }
+  if(nz!==p.z){
+   const h=walkHeight(p.x,nz,p.y)
+   if(h!=null){p.z=nz;p.y=h}
+  }
   turn()
   const hit=hover&&!drag&&pick(...hover,highlight??null),aim=!hover&&pick()
   // Bridge a short gap when crossing from a spine to its extended cover.
@@ -674,6 +733,14 @@ export function enter(api){
    if($('home').disabled===ready){
     for(const button of $('hud').querySelectorAll('button'))button.disabled=!ready
     if(ready&&orbiting)clock.resize(orbitLens())
+   }
+   floorButton.hidden=!ready||orbiting
+   if(!floorButton.hidden){
+    const label='Floor '+(levelAt(camera.position.y)+1)+'  ▾'
+    if(floorButton.textContent!==label){
+     floorButton.textContent=label
+     floorButton.setAttribute('aria-label','Floor '+(levelAt(camera.position.y)+1)+', open directory')
+    }
    }
    model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches,orbiting,clock.sample(now,ready,orbiting))
    if(ready&&!orbiting)model.nearby(camera,artURL)
