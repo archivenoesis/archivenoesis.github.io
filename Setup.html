@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>ArchiveNoesis • Setup</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <style>
+  body{font:17px/1.62 system-ui;color:#182441;max-width:855px;margin:4% auto;padding:0 5%;overflow-wrap:anywhere}h1,h2{font-family:Georgia,serif;font-weight:normal;letter-spacing:-.03em;line-height:1.15}h1{font-size:2.7em}h2{font-size:1.9em;color:#203d9f;border-top:1px solid #c5cee2;margin-top:1.5em;padding-top:1em}a{color:#284cc6}code{font-size:.94em;background:#edf2ff;padding:.1em .2em}pre{background:#edf2ff;padding:16px;white-space:pre-wrap;border-left:3px solid #284cc6}th,td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid #d5dce9}th{background:#e9efff}li{margin-bottom:.6em}table{border-collapse:collapse;width:100%}h2,h1{break-after:avoid}li,pre,tr{break-inside:avoid}@media print{body{font-size:11pt;margin:0}}
+  </style>
+</head>
+<body>
+<h1 id="archivenoesis-owner-setup">ArchiveNoesis owner setup</h1>
+<p><strong>Start here</strong> · Windows, GitHub Pages and Cloudflare
+Workers</p>
+<p>Run <code>node preview.mjs</code> and open <code>http://127.0.0.1:8000/admin.html#demo</code> to try the editor locally. Changes stay in this browser. The demo cannot publish to GitHub. The steps below connect the
+real editor.</p>
+<h2 id="1-choose-the-hosting-layout">1. Choose the hosting layout</h2>
+<p>Use GitHub Pages for the public library and a Cloudflare Worker for
+owner sign-in and editing. Readers can use the public library without an
+account. GitHub holds the catalog, covers and revision history. Firebase
+Authentication supports GitHub too, but it would still need a trusted
+write service to commit to this repository. Consider Firebase if you
+later want many student accounts and synchronized personal data.</p>
+<p>Extract <strong>ArchiveNoesis-Project.zip</strong> into a folder such
+as <code>C:\ArchiveNoesis</code>. Open that folder in File Explorer. You
+should see these items together.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>.github/workflows/pages.yml</td><td>Publishes the site on pushes to main</td></tr>
+<tr><td>dist</td>
+<td>Files for the public GitHub Pages site, including art and
+library.json</td>
+</tr>
+<tr class="even">
+<td>backend</td>
+<td>Owner API and mock tests, deployed separately to Cloudflare</td>
+</tr>
+<tr class="odd">
+<td>wrangler.jsonc</td>
+<td>Cloudflare deployment settings and the allowed numeric GitHub
+ID</td>
+</tr>
+<tr class="even">
+<td>SETUP.md</td>
+<td>This guide</td>
+</tr>
+</tbody>
+</table>
+<p>The code targets the GitHub user <strong>archivenoesis</strong>,
+numeric ID <strong>367373196</strong>, and the repository
+<strong>archivenoesis.github.io</strong> on branch
+<strong>main</strong>. Sign in to that account. If your account or
+target differs, change the configuration and URLs in the source before
+deploying.</p>
+<h2 id="2-create-the-public-library-repository">2. Create the public
+library repository</h2>
+<ol type="1">
+<li>Go to <a href="https://github.com/new">GitHub New repository</a>.
+Select <strong>archivenoesis</strong>, name the public repository
+<strong>archivenoesis.github.io</strong>, and initialize it with a
+README. If the repository already exists, use it and back up its files
+first.</li>
+<li>Install <a href="https://desktop.github.com/">GitHub Desktop</a>,
+sign in, then use <strong>File → Clone repository</strong>. Clone the
+landing-page repo into a separate folder, such as
+<code>C:\GitHub\archivenoesis.github.io</code>. Confirm the current
+branch is <strong>main</strong>.</li>
+<li>Fetch and pull the latest main branch. In the repository’s <strong>Settings → Pages → Build and deployment</strong>, select <strong>GitHub Actions</strong> as the source. The <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages">Pages workflow</a> will publish only <code>dist/</code> at the site root. All committed files are visible in a public repository.</li>
+<li>Extract the <strong>entire project</strong> into the clone. Make sure <code>.github/workflows/pages.yml</code>, <code>.gitignore</code>, <code>backend/</code>, <code>dist/</code> and <code>wrangler.jsonc</code> sit directly inside the clone, without an extra enclosing folder. Keep the clone’s .git folder. Never commit local secrets or node_modules.</li>
+<li><strong>If the site already exists</strong>, preserve its current catalog, Worker address and uploads. For a former root-level site, copy the live <code>library.json</code>, <code>config.js</code>, <code>covers/</code> and any custom <code>CNAME</code> into <code>dist/</code> before committing. If already using dist, keep those live files when extracting. Pause dashboard edits during migration and redeploy the updated Worker before resuming. Older root-level revisions remain available in History.</li>
+<li>In GitHub Desktop, review the changes, choose <strong>Commit to main</strong> and <strong>Push origin</strong>. Check <strong>Actions → Publish ArchiveNoesis</strong>. If the workflow was pushed before enabling Pages, use <strong>Run workflow</strong> on main after selecting GitHub Actions.</li>
+<li>Wait for the Pages deployment to succeed. Open <a
+href="https://archivenoesis.github.io/">the public site</a> and <a
+href="https://archivenoesis.github.io/library.json">the catalog</a>. A
+new catalog should show <code>{"entries":[]}</code>. The five original
+courses come from automatic discovery and bundled defaults.</li>
+</ol>
+<h2 id="3-create-the-cloudflare-worker">3. Create the Cloudflare
+Worker</h2>
+<ol type="1">
+<li>Create or sign in to a <a
+href="https://dash.cloudflare.com/">Cloudflare account</a>. Install <a
+href="https://nodejs.org/">Node.js 24 LTS</a> with npm. Open a new
+Windows Terminal or PowerShell window.</li>
+<li>Change to the extracted project folder containing wrangler.jsonc.
+Adjust this command if you extracted elsewhere.</li>
+</ol>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">Set-Location</span> <span class="st">&quot;C:\ArchiveNoesis&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>node <span class="op">--</span>version</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>node backend<span class="op">/</span>test<span class="op">.</span><span class="fu">mjs</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>npx<span class="op">.</span><span class="fu">cmd</span> <span class="op">--</span>yes wrangler@<span class="dv">4</span> login</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>npx<span class="op">.</span><span class="fu">cmd</span> <span class="op">--</span>yes wrangler@<span class="dv">4</span> deploy</span></code></pre></div>
+<ol start="3" type="1">
+<li>Authorize Wrangler in the browser. Choose the desired Cloudflare
+account if asked. If workers.dev is not configured, follow the subdomain
+prompt in Workers &amp; Pages, then rerun the deploy command.</li>
+<li>Copy the exact production URL printed by the deploy command. In this
+guide,
+<code>https://archivenoesis-owner.YOUR-SUBDOMAIN.workers.dev</code> is
+only an example. Use your real URL everywhere.</li>
+<li>Visit that URL followed by <code>/api/session</code>. Before adding
+secrets, expect <code>{"ready":false}</code>. A Worker that already has
+this name may be updated by deploy. If you use the name for another
+project, choose a new unique name in wrangler.jsonc first.</li>
+</ol>
+<h2 id="4-register-github-login">4. Register GitHub login</h2>
+<ol type="1">
+<li>Open <a href="https://github.com/settings/applications/new">New
+OAuth App</a> under the archivenoesis account. This project uses an
+OAuth App.</li>
+<li>Enter the following values. Replace the example host with your
+deployed Worker host.</li>
+</ol>
+<table>
+<thead>
+<tr class="header">
+<th>GitHub setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Application name</td>
+<td>ArchiveNoesis Owner</td>
+</tr>
+<tr class="even">
+<td>Homepage URL</td>
+<td><a
+href="https://archivenoesis.github.io/">https://archivenoesis.github.io/</a></td>
+</tr>
+<tr class="odd">
+<td>Authorization callback URL</td>
+<td><a
+href="https://archivenoesis-owner.YOUR-SUBDOMAIN.workers.dev/auth/callback">https://archivenoesis-owner.YOUR-SUBDOMAIN.workers.dev/auth/callback</a></td>
+</tr>
+<tr class="even">
+<td>Device Flow</td>
+<td>Leave disabled</td>
+</tr>
+</tbody>
+</table>
+<ol start="3" type="1">
+<li>Select <strong>Register application</strong>. Copy the
+<strong>Client ID</strong>. Choose <strong>Generate a new client
+secret</strong> and save the secret privately. The callback ends in
+<code>/auth/callback</code> with no extra slash.</li>
+<li>The Worker checks the signed-in account's numeric ID after GitHub
+authorization. It requests no repository write scope during login. The
+next step creates a separate narrow publishing credential.</li>
+</ol>
+<h2 id="5-limit-publishing-access">5. Limit publishing access</h2>
+<p>Open <a
+href="https://github.com/settings/personal-access-tokens/new">Fine-grained
+personal access tokens</a> on the archivenoesis account.</p>
+<ol type="1">
+<li>Name the token <strong>ArchiveNoesis catalog writer</strong>. Choose
+an expiry date and set a renewal reminder.</li>
+<li>Set resource owner to <strong>archivenoesis</strong>. Select
+<strong>Only select repositories</strong> and choose
+<strong>archivenoesis.github.io</strong> alone.</li>
+<li>Under repository permissions, grant <strong>Contents → Read and
+write</strong>. Keep the automatically required metadata access. No
+workflow or administration permissions are needed.</li>
+<li>Generate the token and store it privately. This permission can write
+repository contents beyond the catalog. The supplied Worker limits its
+write routes to dist/library.json and hashed files under dist/covers/. Protect the token
+accordingly.</li>
+<li>Direct commits to main must be allowed for the publishing identity.
+If you require pull requests, keep the protection in place and adapt the
+publishing workflow before using this editor.</li>
+</ol>
+<h2 id="6-add-the-three-worker-secrets">6. Add the three Worker
+secrets</h2>
+<p>From the same project folder run these commands, one at a time. Each
+command asks for its value interactively. Paste the matching value only
+at that prompt.</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>npx<span class="op">.</span><span class="fu">cmd</span> <span class="op">--</span>yes wrangler@<span class="dv">4</span> secret put GITHUB_CLIENT_ID</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>npx<span class="op">.</span><span class="fu">cmd</span> <span class="op">--</span>yes wrangler@<span class="dv">4</span> secret put GITHUB_CLIENT_SECRET</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>npx<span class="op">.</span><span class="fu">cmd</span> <span class="op">--</span>yes wrangler@<span class="dv">4</span> secret put GITHUB_WRITE_TOKEN</span></code></pre></div>
+<p>Use the OAuth Client ID, OAuth client secret, then fine-grained
+token, in that order. Never put secret values in config.js,
+wrangler.jsonc, source control, screenshots or chat. Each secret update
+deploys a Worker version. Reload <code>/api/session</code> on the
+Worker. Before login, expect ready to be true and owner to be false.</p>
+<h2 id="7-connect-the-public-owner-button">7. Connect the public owner
+button</h2>
+<ol type="1">
+<li>Open <code>dist/config.js</code> with a text editor. Set the public
+Worker address between the quotes. Use your exact HTTPS origin, without
+a trailing slash, path or credentials.</li>
+</ol>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> ownerURL <span class="op">=</span> <span class="st">&#39;https://archivenoesis-owner.YOUR-SUBDOMAIN.workers.dev&#39;</span></span></code></pre></div>
+<ol start="2" type="1">
+<li>Commit <code>dist/config.js</code> and push to main. GitHub Actions publishes it as <code>/config.js</code>.</li>
+<li>When Pages finishes, select <strong>Owner dashboard</strong> in the
+public site footer. Alternatively, open your Worker address followed by
+<code>/admin.html</code>. Select <strong>Sign in with GitHub</strong>
+and authorize the app as archivenoesis. The session lasts one hour. Use
+<strong>Sign out</strong> when finished.</li>
+<li>If you update the editor source later, deploy the Worker again from
+your project folder. Ordinary catalog edits need no Wrangler
+deployment.</li>
+</ol>
+<h2 id="8-publish-a-first-edit">8. Publish a first edit</h2>
+<ol type="1">
+<li>Select an existing course and change its description. Check the live
+card preview. Use <strong>Test destination</strong> to check the HTTPS
+link.</li>
+<li>Select <strong>Apply to draft</strong>. Repeat for any other cards.
+Draft edits are in memory until you publish. Reloading or leaving
+discards unpublished changes.</li>
+<li>Click <strong>Publish changes</strong> and confirm. Check that a
+commit appeared on main in the landing-page repository. Wait for the
+Pages build, then reload the public library in another browser.</li>
+<li>Try <strong>+ Add link</strong> to add an independent HTTPS resource
+with its own title, code, discipline and cover. Set a custom destination
+on a discovered course to change where its main card opens. Its separate
+Source link still leads to the repo.</li>
+<li>Use <strong>History</strong> to load one of the last 30 catalog
+commits as a draft. Review and publish it to restore those overrides.
+This does not roll back source files, uploaded images, or GitHub
+repository discovery.</li>
+</ol>
+<h2 id="editing-rules-and-limits">Editing rules and limits</h2>
+<ul>
+<li><strong>Discovery</strong> reads public repositories on page load,
+caching results for five minutes. Use <strong>Refresh
+repositories</strong> in the editor to bypass that cache. GitHub rate
+limits or network failures can delay new subjects. The catalog skips the
+landing-page repository and .github.</li>
+<li><strong>Overrides</strong> are stored separately from discovered
+values. Reset to GitHub removes an override. The five original cards use
+curated defaults. Deleting or renaming a repo can leave its old override
+inactive. Manual links are independent.</li>
+<li><strong>Visibility</strong> is a display setting. Hidden entries,
+their destinations, and earlier revisions can still be read in the
+public repository. Never store confidential material.</li>
+<li><strong>Ordering</strong> puts featured subjects first, then sorts
+by ascending order number and course code. The default order is 500. Use
+10, 20 and 30 to leave gaps.</li>
+<li><strong>Covers</strong> include 134 built-in choices. Custom JPG,
+PNG and WebP images up to 5 MB are converted to square WebP in the
+browser. Applying a draft with a custom image commits the image publicly
+after confirmation, even before catalog publication. It may take a Pages
+rebuild to appear. The published catalog has a 900 KB size guard and a
+3,000-entry limit for custom entries and overrides. Unedited detected
+repos do not count toward that limit.</li>
+<li><strong>Maintenance</strong> requires pulling the latest public
+repository before making source updates. Preserve dist/library.json, dist/config.js and dist/covers/. Never copy the starter library.json over a live
+catalog.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Check</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Public 404</td>
+<td>Confirm the spelling of archivenoesis.github.io, branch main and
+dist/index.html and the GitHub Actions source. Review Pages deployment logs.</td>
+</tr>
+<tr class="even">
+<td>Only local demo appears</td>
+<td>Open /admin.html on the deployed Worker. Check /api/session and your
+public config.js.</td>
+</tr>
+<tr class="odd">
+<td>Login expired or callback error</td>
+<td>Use the exact Worker origin and callback path, enable cookies, then
+start sign-in again. Verify the OAuth ID and secret belong to the same
+app.</td>
+</tr>
+<tr class="even">
+<td>Owner rejected</td>
+<td>Check which GitHub account authorized the login. Only numeric ID
+367373196 is accepted.</td>
+</tr>
+<tr class="odd">
+<td>GitHub error 401, 403 or 404</td>
+<td>Check token expiry, selected repo, Contents permission, branch rules
+and dist/library.json on main. Rotate with the secret put command for
+GITHUB_WRITE_TOKEN.</td>
+</tr>
+<tr class="even">
+<td>Save conflict</td>
+<td>Another edit changed the catalog. Copy unsaved text somewhere safe,
+reload, reapply the edits and publish.</td>
+</tr>
+<tr class="odd">
+<td>Session ended</td>
+<td>Sign in again. If secrets leak, revoke the exposed credentials
+immediately and replace them on Cloudflare. Rotating the OAuth secret
+also invalidates existing signed sessions.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="official-references">Official references</h2>
+<p><a
+href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site">GitHub
+Pages publication</a> · <a
+href="https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app">GitHub
+OAuth apps</a> · <a
+href="https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps">Web
+authorization flow</a> · <a
+href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">Fine-grained
+tokens</a> · <a
+href="https://docs.github.com/en/rest/repos/contents">Repository
+contents</a> · <a
+href="https://developers.cloudflare.com/workers/get-started/guide/">Workers
+setup</a> · <a
+href="https://developers.cloudflare.com/workers/configuration/secrets/">Workers
+secrets</a> · <a
+href="https://firebase.google.com/docs/auth/web/github-auth">Firebase
+GitHub sign-in</a></p>
+</body>
+</html>

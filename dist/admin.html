@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner dashboard | ArchiveNoesis</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="admin.css"></head>
+<body>
+<header><div class="wrap bar"><a href="index.html" class="brand">✦ ArchiveNoesis</a><div class="options"><a id="site" href="index.html" target="_blank" rel="noopener">View library</a><button hidden id="logout">Sign out</button></div></div></header>
+<main class="wrap">
+<section id="gate">
+<div class="label">OWNER ACCESS</div><h1>Manage the <em>archive</em></h1>
+<p id="gateText">Checking GitHub sign-in…</p>
+<a id="login" hidden class="primary" href="/auth/login">Sign in with GitHub</a>
+<button id="try" hidden>Try the dashboard locally</button>
+</section>
+<section hidden id="studio">
+<div class="heading"><div><div class="label" id="who">OWNER DASHBOARD</div><h1>Study <em>catalog</em></h1></div>
+<div class="actions"><button id="history">History</button><button id="publish" class="primary" disabled>Publish changes</button></div></div>
+<p id="info" role="status"></p>
+<div class="workspace">
+<aside><div class="actions"><h3>Subjects <small id="num"></small></h3><button id="add">+ Add link</button></div>
+<input type="search" placeholder="Find a subject" id="find" aria-label="Find a subject">
+<div id="subjects"></div><button id="sync">Refresh repositories</button></aside>
+<form id="editor">
+<div class="actions"><h2 id="editing">Edit subject</h2><button type="button" id="reset">Reset</button></div>
+<p id="origin"></p>
+<div class="pair"><label>Course code<input required maxlength="40" id="code"></label><label>Discipline<input list="disciplines" required maxlength="90" id="field"></label></div>
+<datalist id="disciplines"></datalist>
+<label>Title<input required id="title" maxlength="160"></label>
+<label>Description<textarea id="description" rows="4" maxlength="2000"></textarea></label>
+<label>Destination URL<input required type="url" pattern="https://.+" maxlength="2048" id="url" placeholder="https://"></label>
+<div class="pair"><label>Display order<input type="number" id="order" min="0" max="99999" required></label><label>Status<select id="badge"><option value="">Standard</option><option>New</option><option>Updated</option></select></label></div>
+<div class="checks"><label><input type="checkbox" id="featured"> Featured</label><label><input type="checkbox" id="hidden"> Hide from library</label></div>
+<div class="actions"><button type="button" id="choose">Choose cover</button><label id="uploadLabel">Custom cover<input type="file" accept="image/jpeg,image/png,image/webp" id="upload"></label></div>
+<div class="actions ending"><button type="button" id="cancel">Discard edits</button><button type="submit" class="primary">Apply to draft</button></div>
+</form>
+<section id="preview"><div class="label">LIVE PREVIEW</div>
+<div class="sample"><div class="illustration"><img id="picture" alt=""><span class="code" id="pCode"></span></div>
+<div class="detail"><div class="badge" id="pBadge"></div><h3 id="pTitle"></h3><p id="pDesc"></p><a target="_blank" rel="noopener noreferrer" id="test">Test destination</a></div></div>
+<p>Featured subjects come first. Lower display numbers appear earlier within each group.</p>
+<p>Hiding a subject removes its card. The repository and saved catalog remain public.</p>
+</section>
+</div>
+</section>
+</main>
+<dialog id="modal"><div class="actions"><h2 id="modalTitle"></h2><button id="close">Close</button></div><input id="searchArt" type="search" placeholder="Search by subject or cover name" aria-label="Search covers"><div id="choices"></div></dialog>
+<script src="config.js"></script><script src="subjects.js"></script><script src="model.js"></script><script src="admin.js"></script></body></html>

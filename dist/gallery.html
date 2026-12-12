@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cover gallery | ArchiveNoesis</title><link rel="stylesheet" href="style.css"></head>
+<body class="gallery"><header><div class="wrap bar"><a href="index.html" class="brand">ArchiveNoesis</a><a href="index.html">Study library</a></div></header>
+<main class="wrap"><section class="intro"><div class="label"><b>✦</b> ARCHIVENOESIS</div><h1>Cover <em>gallery</em></h1>
+<p>Choose artwork for a new subject. Copy its tag and add it to the repository’s GitHub topics. You can also set a discipline with a tag like <code>field-earth-science</code>.</p>
+<label class="search"><input type="search" id="find" placeholder="Find a subject or illustration" aria-label="Find artwork"></label></section>
+<div class="tools"><h2>Covers <small id="amount" aria-live="polite"></small></h2><select id="groups" aria-label="Collection"><option value="">All collections</option></select></div>
+<p id="message" role="status"></p><div id="gallery"></div></main>
+<script src="subjects.js"></script><script>
+const el=id=>document.getElementById(id)
+for(const f of Object.keys(groups))el('groups').add(new Option(f,f))
+function draw(){
+ const q=slug(el('find').value),f=el('groups').value
+ const results=assets.filter(a=>(!f||f===a.field)&&slug([a.field,...a.words].join(' ')).includes(q))
+ el('amount').textContent=results.length
+ el('message').textContent=results.length?'':'No covers found. Try another keyword or collection.'
+ el('gallery').replaceChildren()
+ for(const {id,field} of results){
+  const item=document.createElement('section')
+  item.innerHTML='<img loading="lazy" width="144" height="144" src="art/'+id+'.webp" alt="'+id+'"><code>cover-'+id+'</code><div><button>Copy tag</button><a href="art/'+id+'.webp" download>Download</a></div>'
+  const b=item.querySelector('button')
+  b.onclick=async()=>{try{await navigator.clipboard.writeText('cover-'+id);b.textContent='Copied';setTimeout(()=>b.textContent='Copy tag',1500)}catch{const r=document.createRange();r.selectNodeContents(item.querySelector('code'));getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Tag selected'}}
+  el('gallery').append(item)
+ }
+}
+el('find').oninput=el('groups').onchange=draw;draw()
+</script></body></html>
