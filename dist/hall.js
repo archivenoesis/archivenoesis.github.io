@@ -1,7 +1,12 @@
 import * as T from './vendor/three.module.min.js'
-import {architecture,bays,savedBay,caseSize,bookPosition} from './architecture.js'
+import {architecture,bays,savedBay,caseSize,shelfLayout,bindingFor,drawFloorGuide} from './architecture.js'
 import {skyClock} from './daylight.js'
 
+const alphabet=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
+const byTitle=(a,b)=>alphabet.compare(a.title,b.title)||alphabet.compare(a.code,b.code)||a.id.localeCompare(b.id)
+function bookcase(books,properties){
+ return {...properties,books,layout:shelfLayout(books)}
+}
 function sectionsFor(books){
  const fields=new Map()
  for(const book of books){
@@ -10,10 +15,11 @@ function sectionsFor(books){
   fields.get(book.field).push(book)
  }
  const sections=[]
- for(const field of [...fields.keys()].sort()){
-  const items=fields.get(field)
+ for(const field of [...fields.keys()].sort(alphabet.compare)){
+  const items=fields.get(field).sort(byTitle)
   for(let i=0;i<items.length;i+=caseSize){
-   sections.push({number:sections.length+1,label:field+(items.length>caseSize?' · '+(i/caseSize+1):''),books:items.slice(i,i+caseSize)})
+   const label=field+(items.length>caseSize?' · '+(i/caseSize+1):'')
+   sections.push(bookcase(items.slice(i,i+caseSize),{number:sections.length+1,label}))
   }
  }
  return sections
@@ -24,6 +30,10 @@ export function enter(api){
  const ac=new AbortController()
  const on=(target,name,fn)=>target.addEventListener(name,fn,{signal:ac.signal})
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const wideGuide=matchMedia('(min-width:740px) and (min-height:511px)')
+ on(wideGuide,'change',()=>{
+  for(const fold of content.querySelectorAll('.floor-guide'))fold.open=wideGuide.matches
+ })
  const renderer=new T.WebGLRenderer({antialias:devicePixelRatio<1.6,alpha:false})
  const canvas=renderer.domElement, panel=$('panel'), content=$('contents'), stick=$('stick'), guide=$('guide')
  const world=$('world'),door=document.createElement('button')
@@ -190,11 +200,11 @@ export function enter(api){
  }
  let savedPage=0,savedCases=[]
  function syncSaved(){
-  const items=books().filter(b=>b.source&&saved.has(b.repo))
+  const items=books().filter(b=>b.source&&saved.has(b.repo)).sort(byTitle)
   savedCases=[]
   for(let i=0;i<Math.max(1,items.length);i+=caseSize){
    const label='Saved'+(items.length>caseSize?' · '+(i/caseSize+1)+' / '+Math.ceil(items.length/caseSize):'')
-   savedCases.push({saved:true,label,books:items.slice(i,i+caseSize)})
+   savedCases.push(bookcase(items.slice(i,i+caseSize),{saved:true,label}))
   }
   savedPage=Math.min(savedPage,savedCases.length-1)
  }
@@ -212,12 +222,21 @@ export function enter(api){
   if(section.saved){savedPage=i;changeRoom(page)}
   else if(page!==Math.floor(i/bays.length))changeRoom(Math.floor(i/bays.length))
   const [x,z,a]=section.saved?savedBay:bays[i%bays.length]
-  const distance=Math.min(4.6,Math.max(3.65,2.7/camera.aspect))
-  close();arrive(x+Math.sin(a)*distance,z+Math.cos(a)*distance,a)
-  if(book){
-   const {x:offset,y}=bookPosition(section.books.indexOf(book),section.books.length)
-   yaw=a-Math.atan2(offset,distance-.46)
-   pitch=Math.atan2(y-1.65,Math.hypot(distance-.46,offset))
+  close()
+  const distance=Math.min(4.6,Math.max(section.books.length===1?4.55:3.65,2.7/camera.aspect))
+  // A short case now starts on the left. Keep the first book in reach
+  // for keyboard users, and use its exact resting slot for search jumps.
+  const focusIndex=book?section.books.indexOf(book):section.books.length===1?0:-1
+  const target=section.layout[focusIndex]
+  const bias=target?.x??(camera.aspect<.8&&section.books.length<9?(section.layout.at(-1)?.x??0)/2:0)
+  const px=x+Math.sin(a)*distance,pz=z+Math.cos(a)*distance
+  const sx=T.MathUtils.clamp(px+Math.cos(a)*bias,-4.5,4.5)
+  const sz=T.MathUtils.clamp(pz-Math.sin(a)*bias,-6.95,7)
+  arrive(sx,sz,a)
+  if(target){
+   const offset=target.x-(sx-px)*Math.cos(a)+(sz-pz)*Math.sin(a)
+   yaw=a-Math.atan2(offset,distance-.456)
+   pitch=Math.atan2(target.y-1.65,Math.hypot(distance-.456,offset))
    turn()
   }
  }
@@ -238,29 +257,62 @@ export function enter(api){
   h.id='panelTitle'
   node(header,'p','',subtitle)
  }
- function shelf(section,index){
-  const b=button('',()=>jump(section))
+ function shelf(section,index,parent=content){
+  const b=button('',()=>jump(section),parent)
   b.className='shelf'+(section.saved?' personal':'')
   if(section.saved)symbol(b,'mark')
   else node(b,'span','number',String(index+1).padStart(2,'0'))
   node(b,'span','shelf-name',section.saved&&savedCases.length===1?'Saved bookcase':section.label)
   const n=section.books.length
   node(b,'span','book-count',n+' '+(n===1?'book':'books'))
-  node(b,'span','chevron','›')
+  node(b,'span','chevron','›').setAttribute('aria-hidden','true')
+  return b
  }
  function savedButtons(){
   for(const section of savedCases)shelf(section)
  }
+ function roomIndex(room,items){
+  const group=node(content,'section','room-index')
+  const list=node(group,'div','room-shelves')
+  const name='Room '+String(room+1).padStart(2,'0')
+  const title=el('h3',name,list)
+  title.id='room-'+room
+  group.setAttribute('aria-labelledby',title.id)
+  const rows=items.map(item=>shelf(item,item.number-1,list))
+  const personal=savedCases[savedPage]
+  if(sections.length<=bays.length&&savedCases.length===1)rows[bays.length]=shelf(personal,null,list)
+  const fold=node(group,'details','floor-guide')
+  fold.open=wideGuide.matches
+  node(fold,'summary','','Floor plan')
+  const drawing=node(fold,'div','guide-drawing')
+  const paper=node(drawing,'canvas','')
+  paper.width=928;paper.height=736;paper.setAttribute('aria-hidden','true')
+  const positions=drawFloorGuide(paper.getContext('2d'),items,personal)
+  positions.forEach(({x,y,section},i)=>{
+   if(!section)return
+   const key=button('',()=>jump(section),drawing)
+   key.className='map-key'+(section.saved?' personal':'')
+   key.style.left=x/928*100+'%';key.style.top=y/736*100+'%'
+   key.setAttribute('aria-label','Visit '+section.label)
+   if(section.saved)symbol(key,'mark')
+   else key.textContent=String(section.number).padStart(2,'0')
+   const row=rows[i]
+   if(!row)return
+   for(const [a,b] of [[row,key],[key,row]]){
+    a.onpointerenter=a.onfocus=()=>b.classList.add('lit')
+    a.onpointerleave=a.onblur=()=>b.classList.remove('lit')
+   }
+  })
+ }
  function directory(){
   show('directory')
-  heading('Directory',orbiting?'Choose a shelf, then open the front doors to visit it.':'Choose a shelf to go straight to it.','library')
+  const crest=node(content,'div','directory-title')
+  node(crest,'h2','','Directory').id='panelTitle'
+  node(crest,'p','',orbiting?'Choose a shelf, then open the doors to visit it.':'Choose a shelf on the map or in the list.')
   if(!books().length)el('p','No subjects available.')
-  sections.forEach((section,i)=>{
-   if(i%bays.length===0)el('h3','Room '+String(1+Math.floor(i/bays.length)).padStart(2,'0'))
-   shelf(section,i)
-  })
-  savedButtons()
-  const links=books().filter(b=>!b.source)
+  for(let i=0;i<sections.length;i+=bays.length)roomIndex(i/bays.length,sections.slice(i,i+bays.length))
+  if(!sections.length||sections.length>bays.length||savedCases.length>1)savedButtons()
+  const links=books().filter(b=>!b.source).sort(byTitle)
   if(links.length){
    el('h3','Independent links')
    for(const book of links){
@@ -297,6 +349,7 @@ export function enter(api){
   $('back').hidden=!previous
   const spread=node(content,'div','spread')
   const cover=node(spread,'div','folio')
+  cover.style.setProperty('--leather',bindingFor(book).color)
   node(cover,'span','folio-code',book.code)
   illustration(cover,book)
   node(cover,'span','foil-star','✦')
@@ -547,13 +600,17 @@ export function enter(api){
    if(!reduced.matches)time+=dt
    const before=phase
    if(phase===0){
-    fly();phase=1;progress(1,'Raising the reading hall…')
+    fly();renderer.compile(scene,camera)
+    phase=1;progress(1,'Raising the reading hall…')
    }else if(phase===1){
     model.build();phase=1.5
     progress(2,'Checking the catalog…')
    }else if(phase===1.5&&api.catalogReady()){
     phase=2;refresh();progress(3,'Binding the books…')
     const warm=model.nearby(camera,artURL,true)
+    // Queue shaders together while nearby artwork decodes. No polling
+    // tasks survive a switch back to Lite during loading.
+    model.prepare(camera)
     Promise.race([warm,new Promise(resolve=>setTimeout(resolve,4500))]).then(()=>{
      if(ac.signal.aborted)return
      progress(4,'Preparing light and reflections…')
@@ -561,9 +618,7 @@ export function enter(api){
      wake()
     }).catch(api.fail)
    }else if(phase===2.5){
-    // Compile on the owned frame. No shader polling can outlive disposal.
-    model.prepare()
-    renderer.compile(scene,camera)
+    model.warmEntry(camera)
     phase=3;progress(5,'Reading hall ready')
    }else if(phase===3){
     phase=4;api.loaded();outsideView();$('loading').hidden=true
@@ -620,10 +675,10 @@ export function enter(api){
     for(const button of $('hud').querySelectorAll('button'))button.disabled=!ready
     if(ready&&orbiting)clock.resize(orbitLens())
    }
-   model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches,orbiting,clock.sample(now,ready&&orbiting))
+   model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches,orbiting,clock.sample(now,ready,orbiting))
    if(ready&&!orbiting)model.nearby(camera,artURL)
    model.reflect(renderer,camera,effects&&!orbiting&&camera.position.z<9,time)
-   renderer.render(scene,camera)
+   model.render(camera)
    if(!ready||!reduced.matches||keys.size||joystick!=null)wake()
    else last=0
   }catch(error){api.fail(error)}

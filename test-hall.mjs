@@ -26,11 +26,98 @@ async function tab(options={},entries=[],repos){
  await page.waitForSelector('#collection')
  return {page,traffic,mode:m=>page.click('#mode input[value='+m+']')}
 }
+// An isolated stand tests visibility and progressive branch detail
+// without relying on the particular trees that frame the doors.
+async function treeDetail(p){
+ const result=await p.evaluate(async()=>{
+  const T=await import('./vendor/three.module.min.js')
+  const {boughs}=await import('./craft.js')
+  const resources=[],own=value=>{resources.push(value);return value}
+  const outside=new T.Group(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,200)
+  const paint=(w,h,draw)=>{
+   const sheet=new OffscreenCanvas(w,h)
+   draw(sheet.getContext('2d'),w,h)
+   return own(new T.CanvasTexture(sheet))
+  }
+  const update=boughs({own,paint,outside,trees:[[0,-1.5,0,3,1],[200,-1.5,0,3,1]]})
+  const [base,branches]=outside.children
+  function sample(pixels,yaw=0){
+   camera.position.z=3*innerHeight*.5*camera.projectionMatrix.elements[5]/pixels
+   camera.rotation.y=yaw;update(camera)
+   const m=new T.Matrix4()
+   if(branches.count)branches.getMatrixAt(0,m)
+   return [branches.count,branches.count?new T.Vector3().setFromMatrixScale(m).x:0]
+  }
+  const samples=[sample(35),sample(100),sample(180),sample(180,Math.PI),sample(180)]
+  const budget=base.geometry.index.count/3
+  const shared=base.material.map===branches.material.map&&base.count===2
+  for(const resource of resources)resource.dispose()
+  return {samples,budget,shared}
+ })
+ assert(result.shared&&result.budget<=32)
+ assert.deepEqual(result.samples.map(s=>s[0]),[0,1,1,0,1])
+ const [,mid,near,,again]=result.samples
+ assert(mid[1]>0&&mid[1]<near[1])
+ assert.deepEqual(near,again)
+ console.log('Instanced tree detail and camera visibility passed',result.budget,'base triangles per tree')
+}
+async function checkBindings(page){
+ const {full,saved}=await page.evaluate(async()=>{
+  const {shelfLayout,caseSize}=await import('./architecture.js')
+  const books=Array.from({length:caseSize},(_,i)=>({id:'repo:orbit'+i}))
+  return {full:shelfLayout(books),saved:shelfLayout([books[23],books[8],books[11]])}
+ })
+ const style=({color,height,thickness})=>[color,height,thickness]
+ assert.deepEqual(saved.map(style),[23,8,11].map(i=>style(full[i])))
+ assert(new Set(full.map(v=>v.thickness)).size>10)
+ for(const group of [full,saved]){
+  group.forEach(({x,y,thickness,height},i)=>{
+   const left=x-thickness/2
+   if(i%9===0)assert(Math.abs(left+1.756)<.001)
+   else assert(left>group[i-1].x+group[i-1].thickness/2)
+   assert(x+thickness/2<1.79)
+   const tier=group===saved?1:2-Math.floor(i/9)
+   assert(Math.abs(y-height/2-(.246+tier*.865))<.001)
+  })
+ }
+ console.log('Consistent bindings, left alignment, tier heights and spine clearance passed')
+}
+// Sample the 1100 x 700 desktop view. Broad averages tolerate moving
+// pages and stars. In the hall, look straight up from the entrance.
+async function lighting(p,view='exterior'){
+ const png=await p.screenshot()
+ return p.evaluate(async ({encoded,view})=>{
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+  const frame=await createImageBitmap(new Blob([bytes],{type:'image/png'}))
+  const ctx=new OffscreenCanvas(frame.width,frame.height).getContext('2d')
+  ctx.drawImage(frame,0,0)
+  frame.close()
+  function brightness(x,y,w,h){
+   const {data}=ctx.getImageData(x,y,w,h)
+   const pixels=new Uint8Array(w*h)
+   for(let i=0;i<data.length;i+=4)pixels[i/4]=Math.round(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])
+   return pixels
+  }
+  function mean(x,y,w,h){
+   return Math.round(brightness(x,y,w,h).reduce((sum,v)=>sum+v,0)/(w*h)*10)/10
+  }
+  // At maximum pitch from the arrival point, the sun sits under the dome lantern.
+  if(view==='dome')return {sun:mean(539,284,22,22),glass:mean(408,270,64,62)}
+  if(view==='hall'){
+   // The dust in front of the sign changes with daylight. Measure the
+   // difference between the lettering and the backing through that haze.
+   const label=brightness(695,404,78,11).sort()
+   return {side:mean(142,405,12,76),gallery:mean(420,322,20,58),
+    spill:mean(161,574,84,12),contrast:label[Math.floor(label.length*.95)]-label[Math.floor(label.length*.2)]}
+  }
+  return {facade:mean(460,147,180,254),sky:(mean(0,90,385,184)+mean(715,90,385,184))/2}
+ },{encoded:png.toString('base64'),view})
+}
 try{
  const {page:p,traffic,mode}=await tab()
  assert.deepEqual(await p.locator('#mode label').allTextContents(),['Lite','Full'])
  await p.click('#list')
- assert(!traffic.some(path=>/three|hall|architecture|craft|daylight/.test(path)))
+ assert(!traffic.some(path=>/three|hall|architecture|craft|daylight|firmament/.test(path)))
  assert.equal(await p.locator('#filter option').count(),4)
  await p.focus('#mode :checked')
  await p.keyboard.press('ArrowRight');await p.waitForSelector('#loading')
@@ -72,6 +159,7 @@ try{
  await p.mouse.move(disc.x+disc.width/2,disc.y+disc.height/2)
  await p.mouse.down();await p.mouse.move(8,290,{steps:5})
  await p.waitForSelector('#skyTime[aria-valuetext="Preview · 00:00"]')
+ const midnight=await lighting(p)
  await p.mouse.up()
  await p.waitForSelector('#skyTime[aria-valuetext^="Returning"]',{timeout:6000})
  await p.waitForSelector('#skyTime[aria-valuetext^="Local time"]',{timeout:16000})
@@ -89,6 +177,8 @@ try{
  await sky.press('Home')
  for(let i=0;i<4;i++)await sky.press('PageUp')
  await p.waitForSelector('#skyTime[aria-valuetext="Preview · 12:00"]')
+ const midday=await lighting(p)
+ assert(midnight.facade<midday.facade*.6,'Night should leave the facade in shadow')
  const noon=await sky.boundingBox()
  await p.mouse.move(800,400);await p.mouse.down()
  await p.mouse.move(770,400,{steps:3})
@@ -99,17 +189,44 @@ try{
  await p.click('#home');await p.waitForSelector('#doors')
  assert(await sky.isVisible())
  console.log('Sky projection, rear orbit and front reset passed')
+ await sky.press('Home')
+ await p.waitForSelector('#skyTime[aria-valuetext="Preview · 00:00"]')
+ await p.mouse.move(800,400);await p.mouse.down()
+ await p.mouse.move(355,400,{steps:8});await p.mouse.up()
+ await p.waitForSelector('#skyTime',{state:'hidden'})
+ const opposite=await lighting(p)
+ assert(opposite.sky<midnight.sky*.65,'The sky opposite the moon should be darker')
+ console.log('Day, midnight and opposite night sky passed',midday,midnight,opposite)
+ await p.click('#home');await p.waitForSelector('#doors')
+ await sky.press('Escape')
+ await p.clock.setFixedTime(new Date(2026,11,12,0))
  await p.focus('#doors');await p.keyboard.press('Enter')
  await p.waitForSelector('#outside')
  assert.equal(await p.innerText('#outside'),'Go outside')
- // From the entrance, aim at the exposed side of CSC 155, outside the
- // original spine plane. A moving hit box used to lose this stationary ray.
+ const nightHall=await lighting(p,'hall')
+ await p.clock.setFixedTime(new Date(2026,11,12,12))
+ await p.evaluate(async()=>{for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)})
+ const dayHall=await lighting(p,'hall')
+ for(const key of ['side','gallery','spill']){
+  assert(dayHall[key]>nightHall[key]*1.16,'Daylight should brighten '+key)
+ }
+ assert(Math.min(dayHall.contrast,nightHall.contrast)>90,'Shelf lettering should stand out day and night')
+ console.log('Side glass, rear gallery, floor and sign passed',dayHall,nightHall)
  async function look(dx,dy){
   await p.mouse.move(780,320);await p.mouse.down()
   await p.mouse.move(780+dx,320+dy);await p.mouse.up()
  }
+ await look(0,-300)
+ const vault=await lighting(p,'dome')
+ assert(vault.glass>15&&vault.sun>vault.glass*2,'The sun medallion should stand out against the glass')
+ console.log('Celestial dome and return to entrance passed',vault)
+ await treeDetail(p)
+ await checkBindings(p)
+ await p.click('#home')
+ // From the entrance, aim at the exposed side of CSC 155, outside the
+ // original spine plane. A moving hit box used to lose this stationary ray.
  await look(-100,49)
- await p.mouse.move(379,361)
+ await p.mouse.move(285,364)
  await p.waitForSelector('#guide:has-text("CSC 155")',{timeout:3000})
  assert(await p.locator('#guide').evaluate(async guide=>{
   const start=performance.now()
@@ -119,12 +236,24 @@ try{
   }
   return true
  }),'A stationary cursor should keep the same book open')
- await p.mouse.click(379,361)
+ await p.mouse.click(285,364)
  assert.equal(await p.textContent('#contents h2'),'Operating Systems')
  await p.keyboard.press('Escape')
- await p.click('#directory');await p.click('#contents button:has-text("Physics")')
+ await p.click('#directory')
+ const physics=p.getByRole('button',{name:'Visit Physics'})
+ await physics.hover()
+ assert(await p.locator('.shelf.lit:has-text("Physics")').isVisible())
+ await physics.click()
+ // Titles sort before course codes. Check the exposed left edge and
+ // the two adjoining books from the same fixed view.
+ for(const [x,title] of [[259,'Light & Geometric Optics'],[308,'Physics Laboratory'],[356,'Probability']]){
+  await p.mouse.click(x,380)
+  await p.waitForSelector('#contents .folio')
+  assert.equal(await p.textContent('#contents h2'),title)
+  await p.keyboard.press('Escape')
+ }
  // Turn from the Physics bay to the open index below the stained glass.
- await look(-184,19)
+ await look(-186,19)
  await p.keyboard.press('Enter')
  await p.waitForSelector('#contents input[type=search]',{timeout:3000})
  assert.equal(await p.textContent('#contents h2'),'Find a subject')
@@ -190,7 +319,8 @@ try{
  await p.close()
  console.log('Desktop, bookmarks, demo, context loss passed')
  const repos=Array.from({length:401},(_,i)=>({name:'Orbit'+i,topics:['field-astronomy'],has_pages:true}))
- const items=repos.map(({name},i)=>({id:'repo:'+name.toLowerCase(),code:'NEW '+i,title:'Orbit '+i+' '+'long '.repeat(20),art:'missing'}))
+ // Reverse the configured order to verify title sorting across case boundaries.
+ const items=repos.map(({name},i)=>({id:'repo:'+name.toLowerCase(),code:'NEW '+i,order:400-i,title:'Orbit '+i+' '+'long '.repeat(20),art:'missing'}))
  const {page:large}=await tab({reducedMotion:'reduce'},items.slice(0,200),repos.slice(0,200))
  await large.evaluate(()=>localStorage.setItem('noesis.saved',JSON.stringify(Array.from({length:28},(_,i)=>'Orbit'+i))))
  await large.reload()
@@ -199,7 +329,8 @@ try{
  await large.click('#doors');await large.waitForSelector('#outside')
  await large.click('#directory')
  assert.equal(await large.locator('#contents h3').count(),1)
- assert.equal(await large.locator('#contents button').count(),10)
+ assert.equal(await large.locator('#contents .shelf').count(),10)
+ assert.equal(await large.locator('#contents .map-key').count(),9)
  await large.click('#contents button:has-text("Saved · 2")')
  await large.keyboard.press('Enter')
  await large.waitForSelector('#contents img')
@@ -209,8 +340,8 @@ try{
  await large.click('#directory')
  assert.match(await large.textContent('#contents button:has-text("Saved bookcase")'),/27 books/)
  await large.click('#contents button')
- for(const [y,i] of [[225,13],[380,4],[535,22]]){
-  await large.mouse.click(550,y)
+ for(const [x,y,i] of [[258,225,0],[489,225,4],[690,225,8],[255,380,9],[451,380,13],[257,535,18],[646,535,26]]){
+  await large.mouse.click(x,y)
   await large.waitForSelector('#contents img')
   assert.ok((await large.textContent('#contents h2')).startsWith('Orbit '+i+' '))
   await large.keyboard.press('Escape')
@@ -258,7 +389,13 @@ try{
  await m.waitForSelector('#stick')
  await m.tap('#home')
  await m.tap('#directory')
- assert.equal(await m.locator('#contents button').count(),20)
+ assert.equal(await m.locator('#contents .shelf').count(),20)
+ assert.equal(await m.locator('#contents .floor-guide').count(),3)
+ assert(await m.locator('#panelTitle').evaluate(el=>el.offsetHeight<45))
+ await m.tap('.floor-guide summary')
+ assert(await m.locator('.map-key').first().isVisible())
+ assert(await m.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth))
+ await m.tap('.floor-guide summary')
  assert.equal(await m.locator('#contents button:has-text("Independent resource")').count(),1)
  await m.tap('#contents button:has-text("Astronomy · 15")')
  await m.tap('#find')

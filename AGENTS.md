@@ -29,6 +29,12 @@ Use original architecture, materials and ambient details. Suggested touches incl
 
 The lazy Full module dist/daylight.js controls the exterior sky, shadows and time preview. Follow the device clock without requesting location. Keep the sun and moon draggable with touch and mouse, with keyboard access and automatic return to local time. Preview gestures must leave the orbit and doors alone. Keep the indoor lighting stable and clear the reduced-motion clock timer when leaving Full.
 
+Keep dist/firmament.js lazy with the rest of Full. It generates the Milky Way, lunar surface, fixed stars and the illustrated dome. The sky and dome share the same generated star clouds. Keep the stars anchored in world space. In dist/craft.js, observatory and innerRoof use the same roofProfile. Keep the sun under the lantern, the dome ribs aligned to the copper seams and the rear rafters parallel to the slate roof.
+
+Preserve the tall exterior glazing and the gap behind the bookcases. Use galleryWindows in dist/craft.js to position the inner glass and the openings in the first gallery. The ground-level windows sit between shelf slots. Keep their colored light clear of signs and book covers. Check the hall at noon and midnight, including the light on the marble and the darker areas behind the exterior glass.
+
+Use the same world direction for the visible disc, the directional light, shadows, sky and cloud banks. Turning away from the moon should reveal a darker sky while the entrance lamps stay warm. Keep the exterior and hall light sets separate and share the depth buffer through the doorway. The desktop checks in test-hall.mjs compare the facade at noon and midnight and the night sky in opposite directions.
+
 ### Controls and performance
 
 - Desktop should support WASD or arrows, mouse look or drag, click or keyboard selection, and Escape to close panels or release pointer lock. Only capture the pointer after a user gesture. Suspend movement while typing or using dialogs.
@@ -38,11 +44,14 @@ The lazy Full module dist/daylight.js controls the exterior sky, shadows and tim
 - Reuse meshes and materials for shelves and book spines. Stream nearby covers, cap pixel ratio, reduce effects under load and pause rendering in background tabs. Dispose of GPU resources, events and frame loops when leaving Full.
 - Keep the two circular orbital tracks on independent inclined axes with the front arcs below the stairs. Keep the planets attached to their tracks and the six indoor rings animated independently. Use instanced branches for the trees, shared static geometry for the building and one instanced book mesh per case. Keep the canvas paused behind dialogs and request a frame when reduced-motion readers interact.
 - Test book hover against the whole stationary shelf slot. The extended cover can keep an existing hover, but a returning cover must never start one. The open index on the desk beneath the tall window opens the same search as the toolbar.
+- The evergreens share one generated texture. Keep the silhouettes in the cached shadow pass and the extra nearby branches in a separate instanced draw. Check the trees from above as well as from the front and back.
 - If 3D initialization fails, assets time out or the graphics context is lost, offer an immediate return to Lite with search, selection and bookmarks intact. Prevent loops that keep retrying a failed Full preference.
 
 ## One catalog across every mode
 
 - Reserve ground-floor shelves for visible subjects with a repository source. Keep empty slots clear. Display books spine-out and bring the front cover forward on hover. Independent links remain available through the directory, search and Saved. Decorative book rows belong in the upper galleries. Each subject case holds three tiers of nine books. Keep the Saved case beside the entrance separate from the eight subject bays and paginate it independently.
+- In Full mode, sort each discipline and the Saved collection by title before dividing them into cases. Keep the shared catalog's configured order intact for Lite. Derive binding colors, heights and thicknesses from the stable book ID. Use the same left-aligned layout for rendering, picking and direct jumps. Check the rear pillars and the first and last slots on every tier.
+- The directory menu and the wall by the doors share a floor plan. Keep the numeric keys aligned with the room's shelf labels and preserve the separate Saved destination. Keep the list usable without the map and check the collapsible plan on narrow screens.
 
 - dist/model.js owns discovery, base rows, merging and safe destinations. dist/subjects.js supplies artwork matching, course keywords and topic overrides. dist/app.js drives the public UI. Share the same merged, visible records across all modes. Avoid separate hand-maintained book lists.
 - Keep paginated public discovery for archivenoesis, the five-minute cache, the bundled fallback and the exclusions for archivenoesis.github.io and .github. Preserve cover-* and field-* topics and unknown-subject fallbacks.
