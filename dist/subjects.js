@@ -143,6 +143,15 @@ const assets=Object.entries(groups).flatMap(([field,entries])=>entries.map(entry
  return {field,id,words:[id,...words]}
 }))
 const fields={atom:'Physics',magnet:'Physics',pendulum:'Physics',acoustics:'Physics',energy:'Physics',prism:'Physics',self:'General Education',microscope:'Laboratory Sciences',macintosh:'Computer Science',library:'General Education',dice:'Mathematics',molecule:'Chemistry'}
+// Original engravings already include their own compass lines and stars.
+const plainCovers=new Set(assets.filter(a=>a.field!=='Original collection').map(a=>a.id))
+function frameCover(image,key){
+ if(!plainCovers.has(key))return image
+ const frame=document.createElement('span')
+ frame.className='celestial'
+ frame.append(image)
+ return frame
+}
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 function classify(r){
  const topics=r.topics||[],prefix=slug(r.name).replace(/([a-z])([0-9])/g,'$1-$2')

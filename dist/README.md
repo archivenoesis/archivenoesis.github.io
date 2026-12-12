@@ -4,11 +4,15 @@ Commit the entire extracted project to main in archivenoesis.github.io. Select G
 
 ## Reader modes
 
-Choose Full · 3D in the header to enter the walkable reading hall. Use a web server for ES modules. Opening index.html as a file can block Full mode. From the owner project root, run `node preview.mjs` and visit http://127.0.0.1:8000/. Press Ctrl+C to stop the server.
+Choose Full in the header to explore the floating library. Use a web server for ES modules. Opening index.html as a file can block Full mode. From the owner project root, run `node preview.mjs` and visit http://127.0.0.1:8000/. Press Ctrl+C to stop the server.
+
+Light includes the illustrated grid and text list. Full prepares the exterior, hall, catalog, current room’s covers and shaders. Slow artwork can finish separately. You start outside. Drag or use the arrow keys to orbit. Pinch, scroll or use + and − to zoom. Face doors brings the entrance back into view. Click or tap the front doors, or focus them and press Enter, to fly inside. Skip flight is available after opening the doors. Reduced motion places you directly inside once you select them.
+
+The directory, search, saved subjects and book details work outside too. Choosing a shelf outside sets a destination for when you open the doors. Face doors clears it. Choose Go outside or walk back through the central doors to return to the island view.
 
 Walk with WASD or the touch pad. Drag to look, or turn with the left and right arrows and tilt with R and F. Hover over a spine to bring the cover forward. Click or tap a book, or aim at it and press Enter to inspect it. Escape closes the panel. Press / for search. Use the directory to jump between shelves and Entrance to reset your position. Each room has eight subject bookcases. Each case holds three tiers of nine repository books, with additional cases and rooms as needed. The Saved bookcase beside the entrance stays available in every room. Use the bookmark menu or directory to switch pages when more than 27 repository books are saved. Click a discipline on the entrance map to jump there. Independent links are available in the directory, search and Saved.
 
-Full requires WebGL 2. Publish hall.js, architecture.js and vendor/ alongside the existing site. The two minified ES modules in vendor/ come from the npm package three@0.180.0, build/three.module.min.js and build/three.core.min.js. Keep the MIT notice in vendor/three-LICENSE.txt. All architecture and decorative textures are generated locally. Book artwork uses the existing catalog. No additional production build step or external renderer host is required.
+Full requires WebGL 2. Publish hall.js, architecture.js, craft.js, celestial.svg and vendor/ alongside the existing site. The two minified ES modules in vendor/ come from the npm package three@0.180.0, build/three.module.min.js and build/three.core.min.js. Keep the MIT notice in vendor/three-LICENSE.txt. All architecture and decorative textures are generated locally. Book artwork uses the existing catalog. No additional production build step or external renderer host is required.
 
 For browser tests, install Chrome and run `npm.cmd install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1` from the owner project root, then `node test-hall.mjs`. The test intercepts network requests, including destinations, to keep fixtures and demo actions local. Run `node backend/test.mjs` separately for the simulated Worker checks.
 

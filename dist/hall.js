@@ -25,7 +25,10 @@ export function enter(api){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const renderer=new T.WebGLRenderer({antialias:devicePixelRatio<1.6,alpha:false})
  const canvas=renderer.domElement, panel=$('panel'), content=$('contents'), stick=$('stick'), guide=$('guide')
- $('world').replaceChildren(canvas)
+ const world=$('world'),door=document.createElement('button')
+ door.id='doors';door.hidden=true
+ door.setAttribute('aria-label','Open the library doors')
+ world.replaceChildren(canvas,door)
  canvas.tabIndex=0
  canvas.setAttribute('aria-label','Walk with WASD or arrows. Drag to look, press Enter to inspect or slash to search.')
  on(canvas,'webglcontextlost',()=>api.fail('Graphics context lost'))
@@ -33,6 +36,75 @@ export function enter(api){
  const ray=new T.Raycaster(),pointer=new T.Vector2()
  let model,sections=[],page=0,ready=false,phase=0,frame,last=0,flight=0,time=0,slow=0
  let pixelRatio=Math.min(devicePixelRatio,1.65),yaw=0,pitch=0,drag,joystick,dx=0,dy=0,hover,effects=true
+ const exterior=$('outside')
+ let orbiting=false,azimuth=0,elevation=.22,zoom=1,returning=null,leaving=false
+ const radius=()=>T.MathUtils.clamp(38/camera.aspect,59.5,69)
+ const clampZoom=value=>T.MathUtils.clamp(value,.67,Math.min(1.34,76/radius()))
+ let pinch=null,fade=0,destination=null
+ const doorPoint=new T.Vector3(),doorCenter=new T.Vector3(0,2.8,10)
+ function positionDoor(){
+  // The portico hides the door from above and from either side.
+  const front=Math.cos(azimuth)>.9&&elevation>-.17&&elevation<.78
+  door.hidden=!front
+  if(!front)return
+  camera.updateMatrixWorld()
+  doorPoint.copy(doorCenter).project(camera)
+  const px=innerHeight/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.distanceTo(doorCenter))
+  door.style.left=(1+doorPoint.x)*50+'%'
+  door.style.top=(1-doorPoint.y)*50+'%'
+  door.style.width=Math.max(46,3.65*px)+'px'
+  door.style.height=Math.max(46,5.65*px*Math.cos(elevation))+'px'
+ }
+ function orbitView(){
+  const distance=clampZoom(zoom)*radius(),r=distance*Math.cos(elevation)
+  camera.position.set(r*Math.sin(azimuth),2+distance*Math.sin(elevation),r*Math.cos(azimuth))
+  camera.lookAt(0,2,0)
+ }
+ function setExterior(value){
+  orbiting=value
+  $('hall').classList.toggle('orbiting',value)
+  exterior.hidden=value
+  door.hidden=true
+  $('home').textContent=value?'Face doors':'Entrance'
+  canvas.setAttribute('aria-label',value?'Drag or use arrows to orbit. Select the front doors to enter.':'Walk with WASD or arrows. Drag to look, press Enter to inspect or slash to search.')
+  stick.hidden=value
+ }
+ function outsideView(){
+  ready=true;leaving=false;returning=null;flight=0
+  guide.hidden=false
+  $('arrival').hidden=true
+  setExterior(true);orbitControls(0);focus()
+ }
+ function depart(){
+  if(!ready||orbiting)return
+  stop();focus();ready=false;leaving=true
+  fade=reduced.matches?0:.24
+  guide.hidden=stick.hidden=exterior.hidden=true
+  azimuth=0;elevation=.22;zoom=1;flight=1
+ }
+ function faceFront(entering){
+  if(!orbiting||!ready)return
+  stop();focus();ready=false;guide.hidden=door.hidden=true
+  const angle=Math.atan2(Math.sin(azimuth),Math.cos(azimuth))
+  const duration=Math.min(1.3,Math.abs(angle)*.45+Math.abs(elevation-.22)+Math.abs(1-zoom))
+  returning={from:angle,elevation,zoom,t:0,duration,entering}
+  flight=0
+  if(entering){
+   $('arrival').hidden=reduced.matches
+   $('skip').focus({preventScroll:true})
+  }
+ }
+ function land(){
+  const target=destination
+  destination=null
+  arrive()
+  if(!target)return
+  const group=(target.saved?savedCases:sections).find(s=>target.id?s.books.some(b=>b.id===target.id):s.label===target.label)
+  if(group)jump(group,group.books.find(b=>b.id===target.book))
+ }
+ on(exterior,'click',depart)
+ on(door,'click',()=>faceFront(true))
+ on($('skip'),'click',land)
  let view='',selection,query=$('query').value,onlySaved=false,highlight
  const keys=new Set()
  function resize(){
@@ -43,12 +115,13 @@ export function enter(api){
   renderer.setSize(innerWidth,innerHeight)
  }
  function stop(){
-  keys.clear();drag=joystick=hover=highlight=null;dx=dy=0
+  keys.clear();drag=pinch=joystick=hover=highlight=null;dx=dy=0
   stick.firstElementChild.style.transform=''
  }
  function dispose(){
+  exterior.hidden=true;$('hall').classList.remove('orbiting')
   ac.abort();cancelAnimationFrame(frame);stop()
-  panel.close();content.replaceChildren();canvas.remove()
+  panel.close();content.replaceChildren();world.replaceChildren()
   stick.hidden=guide.hidden=true
   model?.dispose();renderer.dispose();renderer.forceContextLoss()
  }
@@ -56,6 +129,7 @@ export function enter(api){
  function close(){panel.close();view='';selection=null;focus()}
  function show(name){
   stop();view=name;content.replaceChildren()
+  panel.dataset.view=name;$('back').hidden=true
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
  }
@@ -71,7 +145,8 @@ export function enter(api){
  }
  function turn(){camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()}
  function arrive(x=0,z=6.35,a=0){
-  ready=true;flight=1;stop()
+  canvas.style.opacity=''
+  ready=true;flight=1;stop();leaving=false;returning=null;setExterior(false)
   $('arrival').hidden=true;stick.hidden=guide.hidden=false
   camera.position.set(x,1.65,z);yaw=a;pitch=z===6.35?.195:0;turn()
   if(!panel.open)focus()
@@ -93,6 +168,10 @@ export function enter(api){
  function jump(section,book){
   const i=section.saved?savedCases.indexOf(section):sections.indexOf(section)
   if(i<0)return
+  if(orbiting){
+   destination={saved:section.saved,label:section.label,id:(book||section.books[0])?.id,book:book?.id}
+   close();faceFront(false);return
+  }
   if(section.saved){savedPage=i;changeRoom(page)}
   else if(page!==Math.floor(i/bays.length))changeRoom(Math.floor(i/bays.length))
   const [x,z,a]=section.saved?savedBay:bays[i%bays.length]
@@ -105,87 +184,154 @@ export function enter(api){
    turn()
   }
  }
+ function node(parent,tag,cls,text=''){
+  const item=el(tag,text,parent)
+  item.className=cls;return item
+ }
+ function symbol(parent,key){
+  const span=node(parent,'span','sigil')
+  span.setAttribute('aria-hidden','true')
+  span.innerHTML=icon(key,19)
+  return span
+ }
+ function heading(title,subtitle,key){
+  const header=node(content,'div','exlibris')
+  symbol(header,key)
+  const h=node(header,'h2','',title)
+  h.id='panelTitle'
+  node(header,'p','',subtitle)
+ }
+ function shelf(section,index){
+  const b=button('',()=>jump(section))
+  b.className='shelf'+(section.saved?' personal':'')
+  if(section.saved)symbol(b,'mark')
+  else node(b,'span','number',String(index+1).padStart(2,'0'))
+  node(b,'span','shelf-name',section.saved&&savedCases.length===1?'Saved bookcase':section.label)
+  const n=section.books.length
+  node(b,'span','book-count',n+' '+(n===1?'book':'books'))
+  node(b,'span','chevron','›')
+ }
  function savedButtons(){
-  for(const section of savedCases){
-   button((savedCases.length===1?'Saved bookcase':section.label)+'  ('+section.books.length+')  ›',()=>jump(section))
-  }
+  for(const section of savedCases)shelf(section)
  }
  function directory(){
   show('directory')
-  el('h2','Directory')
-  el('p','Choose a shelf to walk straight to it.')
-  if(!books().length)el('p',phase<2?'Preparing shelves…':'No subjects available.')
+  heading('Directory',orbiting?'Choose a shelf, then open the front doors to visit it.':'Choose a shelf to go straight to it.','library')
+  if(!books().length)el('p','No subjects available.')
   sections.forEach((section,i)=>{
-   if(i%bays.length===0)el('h3','Room '+(1+Math.floor(i/bays.length)))
-   button(String(i+1).padStart(2,'0')+'   '+section.label+'   ›',()=>jump(section))
+   if(i%bays.length===0)el('h3','Room '+String(1+Math.floor(i/bays.length)).padStart(2,'0'))
+   shelf(section,i)
   })
   savedButtons()
   const links=books().filter(b=>!b.source)
   if(links.length){
    el('h3','Independent links')
-   for(const book of links)button(book.code+' · '+book.title,()=>details(book))
+   for(const book of links){
+    const b=button('',()=>details(book))
+    b.className='shelf';symbol(b,'book')
+    node(b,'span','shelf-name',book.code+' · '+book.title)
+    node(b,'span','chevron','›')
+   }
   }
-  el('p','Move with WASD, ↑ ↓ or the touch pad. Turn with ← → or drag. Select a book or aim at it and press Enter. Press / to search.')
-  $('dismiss').focus()
+  const help=node(content,'details','instructions')
+  node(help,'summary','','Library controls')
+  node(help,'p','',orbiting?'Drag or use the arrow keys to orbit. Scroll or pinch to zoom. Choose Face doors to return to the front. Select the doors to enter.':'Walk with WASD, ↑ ↓ or the touch pad. Turn with ← → or drag. Select a book or aim at it and press Enter. Press / to search. Select the doors to go outside.')
+  $('dismiss').focus({preventScroll:true})
  }
+ function illustration(parent,book){
+  const plate=node(parent,'span','plate')
+  const image=new Image()
+  image.alt='';image.loading='lazy'
+  image.onerror=()=>{plate.replaceChildren();symbol(plate,'book')}
+  image.src=artURL(book.art)
+  plate.append(frameCover(image,book.art))
+ }
+ let previous=null
+ on($('back'),'click',()=>{
+  if(!previous)return
+  const {from,value,offset,limit}=previous
+  if(from==='directory')directory()
+  else search(onlySaved,value,limit)
+  panel.scrollTop=offset
+ })
  function details(book){
+  if(view!=='book')previous=['directory','search'].includes(view)?{from:view,value:query,offset:panel.scrollTop,limit:$('matches')?.querySelectorAll('.catalog-row').length}:null
   show('book');selection=book.id
-  const image=el('img','')
-  image.alt='';image.onerror=()=>{image.hidden=true};image.src=artURL(book.art)
-  el('strong',[book.code,book.field,book.featured?'★ Featured':'',book.badge].filter(Boolean).join(' · '))
-  el('h2',book.title);el('p',book.description)
-  const save=button('',()=>{api.save(book.repo);syncSaved();changeRoom(page);sync()})
+  $('back').hidden=!previous
+  const spread=node(content,'div','spread')
+  const cover=node(spread,'div','folio')
+  node(cover,'span','folio-code',book.code)
+  illustration(cover,book)
+  node(cover,'span','foil-star','✦')
+  const info=node(spread,'div','bibliography')
+  node(info,'div','category',book.field)
+  node(info,'h2','',book.title).id='panelTitle'
+  const meta=node(info,'div','volume-info')
+  node(meta,'strong','',book.code)
+  if(book.featured)node(meta,'span','','✦ Featured')
+  if(book.badge)node(meta,'span','',book.badge)
+  if(book.description)node(info,'p','synopsis',book.description)
+  const actions=node(content,'div','book-actions')
+  link(book.source===book.url?'Open repository ↗':'Open subject ↗',book.url,actions).className='primary-link'
+  const save=button('',()=>{api.save(book.repo);syncSaved();changeRoom(page);sync()},actions)
   function sync(){
-   save.textContent=saved.has(book.repo)?'Remove bookmark':'Save subject'
+   save.replaceChildren();symbol(save,'mark')
+   save.append(saved.has(book.repo)?'Remove bookmark':'Save subject')
    save.setAttribute('aria-pressed',saved.has(book.repo))
   }
   sync()
-  link(book.source===book.url?'Open repository ↗':'Open subject ↗',book.url)
-  el('p',book.url)
-  if(book.source)link('Source ↗',book.source)
-  $('dismiss').focus()
+  const source=node(content,'div','provenance')
+  node(source,'span','',book.url)
+  if(book.source)link('Source ↗',book.source,source)
+  $('dismiss').focus({preventScroll:true})
  }
- function results(){
+ function results(limit=24){
   const list=$('matches')
   list.replaceChildren()
   const words=query.trim().split(/\s+/).map(norm)
   const matches=books().filter(b=>(!onlySaved||saved.has(b.repo))&&words.every(w=>
    norm([b.repo,b.code,b.title,b.description,b.field,b.topics].join(' ')).includes(w)))
-  el('p',matches.length?matches.length+' subjects':onlySaved?'No matching saved subjects.':'No matching subjects.',list)
+  const status=node(list,'p','result-count',matches.length?matches.length+(matches.length===1?' subject':' subjects'):
+   onlySaved&&!saved.size?'Save a subject to keep it here.':'No matches. Try a different title or course code.')
+  status.setAttribute('role','status')
   let offset=0
-  function more(){
-   for(const b of matches.slice(offset,offset+24)){
-    const row=el('div','',list)
-    button(b.code+' · '+b.title,()=>details(b),row)
-    if(b.source)button('Go to shelf',()=>jump((onlySaved?savedCases:sections).find(s=>s.books.includes(b)),b),row)
+  function more(size=24){
+   for(const b of matches.slice(offset,offset+size)){
+    const row=node(list,'div','catalog-row')
+    const inspect=button('',()=>details(b),row)
+    illustration(inspect,b)
+    const title=node(inspect,'span','result-title')
+    node(title,'span','category',b.code+' · '+b.field)
+    node(title,'span','',b.title)
+    if(b.source)button(orbiting?'Choose shelf':'Go to shelf',()=>jump((onlySaved?savedCases:sections).find(s=>s.books.includes(b)),b),row)
     link('Open ↗',b.url,row)
    }
-   offset+=24
+   offset+=size
    if(matches.length>offset){
     const next=button('Load more',()=>{next.remove();more()},list)
+    next.className='more-results'
    }
   }
-  more()
+  more(limit)
  }
- function search(savedView=false){
+ function search(savedView=false,value=savedView?'':$('query').value,limit=24){
   show('search');onlySaved=savedView
-  el('h2',onlySaved?'Saved subjects':'Find a subject')
+  heading(onlySaved?'Saved subjects':'Find a subject',onlySaved?'Your personal collection':'Search the entire library',onlySaved?'mark':'search')
   if(onlySaved)savedButtons()
-  const input=el('input','');input.type='search';input.placeholder='Title, course code or topic'
+  const field=node(content,'label','lookup')
+  symbol(field,'search')
+  const input=el('input','',field);input.type='search';input.placeholder='Title, course code or topic'
   input.setAttribute('aria-label','Search catalog')
-  input.value=onlySaved?'':$('query').value
-  query=input.value
+  input.value=query=value
   input.oninput=()=>{query=input.value;if(!onlySaved)$('query').value=query;results()}
-  el('div','').id='matches';results();input.focus()
+  el('div','').id='matches';results(limit);input.focus({preventScroll:true})
  }
  function refresh(){
   if(phase<2)return
   sections=sectionsFor(books());syncSaved()
   changeRoom(Math.min(page,Math.max(0,Math.ceil(sections.length/bays.length)-1)))
   if(view==='directory')directory()
-  if(view==='search'){
-   const value=query;search(onlySaved);$('contents').querySelector('input').value=query=value;results()
-  }
+  if(view==='search')search(onlySaved,query)
   if(view==='book'){
    const b=books().find(b=>b.id===selection)
    if(b)details(b);else close()
@@ -196,11 +342,20 @@ export function enter(api){
  on($('directory'),'click',directory)
  on($('find'),'click',()=>search())
  on($('marks'),'click',()=>search(true))
- on($('home'),'click',()=>{if(phase>=2)arrive();else $('skip').click()})
+ on($('home'),'click',()=>{
+  if(!ready)return
+  if(orbiting){destination=null;faceFront(false)}else arrive()
+ })
  function pick(x=innerWidth/2,y=innerHeight/2){
   pointer.set(x/innerWidth*2-1,1-y/innerHeight*2)
   ray.setFromCamera(pointer,camera)
+  const {origin,direction}=ray.ray
   const hit=ray.intersectObjects(model.targets.filter(m=>m.visible),false)[0]
+  if(direction.z>0){
+   const t=(9.86-origin.z)/direction.z
+   if(t>0&&(!hit||t<hit.distance)&&Math.abs(origin.x+t*direction.x)<1.78&&Math.abs(origin.y+t*direction.y-2.8)<2.8)
+    return {title:'Go outside',select:depart}
+  }
   if(!hit)return
   const data=hit.object.userData
   if(data.action==='book'){
@@ -215,12 +370,12 @@ export function enter(api){
   if(data.action==='directory'||data.action==='plan')return {title:'Directory',select:directory}
  }
  on(window,'keydown',e=>{
-  if(panel.open||e.metaKey||e.ctrlKey||e.altKey)return
+  if(!ready||panel.open||e.metaKey||e.ctrlKey||e.altKey)return
   if(e.key==='/'){e.preventDefault();search();return}
   if(!ready||e.target!==canvas)return
   if(e.key==='Enter'){
    e.preventDefault()
-   if(!e.repeat)pick()?.select()
+   if(!e.repeat){if(orbiting){if(!door.hidden)door.click();else faceFront(false)}else pick()?.select()}
    return
   }
   if(e.key==='Escape'){stop();$('mode').focus();return}
@@ -229,24 +384,45 @@ export function enter(api){
  })
  on(window,'keyup',e=>keys.delete(e.code))
  on(window,'blur',stop);on(canvas,'blur',stop)
- on(canvas,'pointerdown',e=>{
+ on(world,'pointerdown',e=>{
+  if(e.target===door)e.preventDefault() // Keep focus while the canvas captures this drag.
+  if(ready&&orbiting&&drag&&!pinch&&e.pointerType==='touch'){
+   canvas.setPointerCapture(e.pointerId)
+   pinch={id:e.pointerId,x:e.clientX,y:e.clientY,zoom,distance:Math.hypot(e.clientX-drag.x,e.clientY-drag.y)}
+   return
+  }
   if(!ready||drag||e.button!==0)return
   focus();canvas.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,length:0}
+  drag={door:e.target===door,id:e.pointerId,x:e.clientX,y:e.clientY,length:0}
  })
  on(canvas,'pointermove',e=>{
   if(!ready)return
   hover=e.pointerType==='mouse'?[e.clientX,e.clientY]:null
+  if(pinch&&drag){
+   const point=pinch.id===e.pointerId?pinch:drag
+   point.x=e.clientX;point.y=e.clientY
+   zoom=clampZoom(pinch.zoom*pinch.distance/Math.max(1,Math.hypot(pinch.x-drag.x,pinch.y-drag.y)))
+   return
+  }
   if(drag?.id!==e.pointerId)return
   const x=e.clientX-drag.x,y=e.clientY-drag.y
   drag.x=e.clientX;drag.y=e.clientY;drag.length+=Math.hypot(x,y)
+  if(orbiting){
+   azimuth-=x*.007
+   elevation=T.MathUtils.clamp(elevation+y*.005,-.42,1.12)
+   return
+  }
   yaw-=x*.005;pitch=T.MathUtils.clamp(pitch-y*.004,-1.25,1.25);turn()
  })
  on(canvas,'pointerleave',()=>hover=null)
- on(canvas,'pointercancel',()=>drag=null)
+ on(canvas,'pointercancel',()=>drag=pinch=null)
  on(canvas,'pointerup',e=>{
+  if(pinch){drag=pinch=null;return}
   if(drag?.id!==e.pointerId)return
-  if(drag.length<7)pick(e.clientX,e.clientY)?.select()
+  if(drag.length<7){
+   if(!orbiting)pick(e.clientX,e.clientY)?.select()
+   else if(drag.door&&!door.hidden)door.click()
+  }
   drag=null
  })
  function pad(e){
@@ -260,6 +436,22 @@ export function enter(api){
  on(stick,'pointermove',pad)
  on(stick,'lostpointercapture',()=>{joystick=null;dx=dy=0;stick.firstElementChild.style.transform=''})
  const pressed=(...codes)=>Number(codes.some(code=>keys.has(code)))
+ on(canvas,'wheel',e=>{
+  if(!ready||!orbiting||panel.open)return
+  e.preventDefault()
+  zoom=clampZoom(zoom*Math.exp(e.deltaY*.001))
+ },{passive:false})
+ function orbitControls(dt){
+  azimuth+=dt*(pressed('ArrowRight','KeyD')-pressed('ArrowLeft','KeyA'))
+  elevation=T.MathUtils.clamp(elevation+dt*(pressed('ArrowUp','KeyW')-pressed('ArrowDown','KeyS')),-.42,1.12)
+  zoom=clampZoom(zoom+dt*(pressed('Minus')-pressed('Equal')))
+  orbitView();positionDoor()
+  canvas.style.cursor=drag?'grabbing':'grab'
+  const touch=matchMedia('(pointer: coarse)').matches
+  const action=door.hidden?'Face the doors to enter':(touch?'Tap':'Click')+' the doors to enter'
+  const text=action+' · '+(destination?destination.label:touch?'Drag to orbit · Pinch to zoom':'Drag to orbit · Scroll to zoom')
+  if(guide.textContent!==text)guide.textContent=text
+ }
  function walk(dt){
   yaw+=dt*1.85*(pressed('ArrowLeft')-pressed('ArrowRight'))
   pitch=T.MathUtils.clamp(pitch+dt*(pressed('KeyR')-pressed('KeyF')),-1.25,1.25)
@@ -267,6 +459,7 @@ export function enter(api){
   const stride=dt*3.25/Math.max(1,Math.hypot(x,z)),p=camera.position
   const valid=(x,z)=>Math.abs(x)<4.52&&z>-6.97&&z<7.04&&Math.hypot(x,z+3)>1.8
   const nx=p.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*stride,nz=p.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*stride
+  if(nz>=7.04&&Math.abs(nx)<1.45&&Math.cos(yaw)<-.5)return depart()
   if(valid(nx,p.z))p.x=nx
   if(valid(p.x,nz))p.z=nz
   turn()
@@ -278,11 +471,14 @@ export function enter(api){
  }
  function fly(){
   const t=flight*flight*(3-2*flight)
-  const distance=Math.max(51,32/camera.aspect)
+  const distance=radius()*Math.cos(.22)
   const z=6.35+(distance-6.35)*(1-t)**1.5
   const u=T.MathUtils.smoothstep(z,14,distance)
-  camera.position.set(-u*5,1.65+u*7.6,z)
-  camera.lookAt(0,1.65+u*3.4+1.185*(1-T.MathUtils.smoothstep(z,6.35,13)),Math.min(z-6,10))
+  camera.position.set(0,1.65+u*(.35+radius()*Math.sin(.22)),z)
+  camera.lookAt(0,1.65+u*.35+1.185*(1-T.MathUtils.smoothstep(z,6.35,13)),Math.min(z-6,10)*(1-u))
+ }
+ function progress(n,label){
+  $('progress').value=n;$('stage').textContent=label
  }
  function draw(now){
   if(ac.signal.aborted||document.hidden)return
@@ -290,27 +486,61 @@ export function enter(api){
    const delta=last?(now-last)/1000:0,dt=Math.min(delta,.08);last=now
    if(!reduced.matches)time+=dt
    if(phase===0){
-    fly();phase=1;$('stage').textContent='Exterior ready · Furnishing the hall…'
+    fly();phase=1;progress(1,'Raising the reading hall…')
    }else if(phase===1){
     model.build();phase=1.5
-    $('stage').textContent='Hall ready · Checking the catalog…'
+    progress(2,'Checking the catalog…')
    }else if(phase===1.5&&api.catalogReady()){
-    phase=2;refresh()
-    for(const button of $('hud').querySelectorAll('button'))button.disabled=false
-    $('stage').textContent='Reading hall ready'
-   }else if(phase===2&&!panel.open){
-    if(!ready){
+    phase=2;refresh();progress(3,'Binding the books…')
+    const warm=model.nearby(camera,artURL,true)
+    Promise.race([warm,new Promise(resolve=>setTimeout(resolve,4500))]).then(()=>{
+     if(ac.signal.aborted)return
+     progress(4,'Preparing light and reflections…')
+     phase=2.5
+    }).catch(api.fail)
+   }else if(phase===2.5){
+    // Compile on the owned frame. No shader polling can outlive disposal.
+    renderer.compile(scene,camera)
+    phase=3;progress(5,'Reading hall ready')
+   }else if(phase===3){
+    phase=4;api.loaded();outsideView();$('loading').hidden=true
+   }else if(phase===4&&!panel.open){
+    if(leaving&&fade>0){
+     fade=Math.max(0,fade-dt)
+     canvas.style.opacity=fade/.24
+    }else if(leaving){
+     flight=Math.max(0,flight-dt/2.8)
+     canvas.style.opacity=Math.min(1,(1-flight)*8)
+     if(reduced.matches||!flight){
+      canvas.style.opacity=''
+      outsideView()
+     }else fly()
+    }else if(returning){
+     returning.t+=reduced.matches||returning.duration<.04?1:dt/returning.duration
+     const f=1-T.MathUtils.smoothstep(returning.t,0,1)
+     azimuth=returning.from*f;elevation=.22+(returning.elevation-.22)*f;zoom=1+(returning.zoom-1)*f
+     orbitView()
+     if(!f){
+      if(!returning.entering)outsideView()
+      else if(reduced.matches)land()
+      else{returning=null;orbiting=false;$('hall').classList.remove('orbiting')}
+     }
+    }else if(!ready){
      flight+=dt/5.2
-     if(api.skip()||reduced.matches||flight>=1)arrive()
+     if(reduced.matches||flight>=1)land()
      else fly()
-    }else walk(dt)
+    }else if(orbiting)orbitControls(dt)
+    else walk(dt)
     if(delta>.05&&++slow>=12&&pixelRatio>.75){
      effects=false;pixelRatio=Math.max(.75,pixelRatio*.8);resize();slow=0
     }else if(delta<.035)slow=Math.max(0,slow-1)
    }
-   model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches)
-   if(ready)model.nearby(camera,artURL)
-   model.reflect(renderer,camera,effects&&camera.position.z<9,time)
+   if($('home').disabled===ready){
+    for(const button of $('hud').querySelectorAll('button'))button.disabled=!ready
+   }
+   model.animate(time,camera,highlight,dt,effects&&!reduced.matches,reduced.matches,orbiting)
+   if(ready&&!orbiting)model.nearby(camera,artURL)
+   model.reflect(renderer,camera,effects&&!orbiting&&camera.position.z<9,time)
    renderer.render(scene,camera)
    frame=requestAnimationFrame(draw)
   }catch(error){api.fail(error)}
@@ -320,7 +550,7 @@ export function enter(api){
   cancelAnimationFrame(frame);last=0;stop()
   if(!document.hidden)frame=requestAnimationFrame(draw)
  })
- try{resize();model=architecture(scene);frame=requestAnimationFrame(draw)}
+ try{resize();model=architecture(scene,renderer);frame=requestAnimationFrame(draw)}
  catch(error){dispose();throw error}
  return {dispose,refresh,selected:()=>selection}
 }

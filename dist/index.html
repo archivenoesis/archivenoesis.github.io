@@ -15,18 +15,28 @@
 <header><div class="wrap bar">
 <a class="brand" href="./"><svg viewBox="0 0 48 44" aria-hidden="true" width="43" height="40" fill="currentColor"><path d="M2 12v25q11-1 21 5Q17 35 6 34V13zm44 0v25q-11-1-21 5 6-7 17-8V13zM9 8v23q9 2 14 8V17Q16 10 9 8zm30 0v23q-9 2-14 8V17q7-7 14-9zM24 0q1 7 7 7-6 1-7 7-1-6-7-7 6 0 7-7"/></svg>ArchiveNoesis</a>
 <nav><button id="all" aria-pressed="true"><i data-icon="library"></i>Library</button><button id="saved" aria-pressed="false"><i data-icon="mark"></i>Saved<span id="total"></span></button></nav>
-<div class="options"><select id="mode" aria-label="Library mode"><option value="simple">Simple</option><option value="light" selected>Light</option><option value="full">Full · 3D</option></select><a class="github" href="https://github.com/archivenoesis" aria-label="ArchiveNoesis on GitHub" target="_blank" rel="noopener"><i data-icon="git"></i><span>GitHub</span></a></div>
+<div class="options"><select id="mode" aria-label="Library mode"><option value="light" selected>Light</option><option value="full">Full</option></select><a class="github" href="https://github.com/archivenoesis" aria-label="ArchiveNoesis on GitHub" target="_blank" rel="noopener"><i data-icon="git"></i><span>GitHub</span></a></div>
 </div></header>
 <section id="hall" hidden aria-label="Reading hall">
  <div id="world"></div>
+ <div id="loading"><div>
+  <img src="favicon.png" alt="" width="64" height="64">
+  <h2>ArchiveNoesis</h2>
+  <progress id="progress" max="5" value="0" aria-label="Library preparation"></progress>
+  <span id="stage" role="status"></span>
+ </div></div>
  <div id="hud"><button id="directory" data-icon="library" aria-label="Directory"></button><button id="find" aria-label="Search subjects in library" data-icon="search"></button><button id="marks" aria-label="Saved subjects" data-icon="mark"></button><button id="home">Entrance</button></div>
- <div id="arrival"><span id="stage" role="status"></span><button id="skip">Skip intro</button></div>
+ <button id="outside" hidden>Go outside</button>
+ <div id="arrival" hidden><button id="skip">Skip flight</button></div>
  <div id="stick" hidden aria-hidden="true"><b></b></div>
  <div id="guide" hidden></div>
- <dialog id="panel" aria-label="Library directory"><button id="dismiss">Close ×</button><div id="contents"></div></dialog>
+ <dialog id="panel" aria-labelledby="panelTitle">
+  <div class="binding"><button id="back" hidden>‹ Back</button><span>ArchiveNoesis</span><button id="dismiss" aria-label="Close dialog">×</button></div>
+  <div id="contents"></div>
+ </dialog>
 </section>
 <main class="wrap">
-<p id="failure" role="alert" hidden>3D is unavailable. You’re in Light mode. You can also choose Simple above.</p>
+<p id="failure" role="alert" hidden>The reading hall is unavailable. You’re in Light mode.</p>
 <section class="hero">
 <div class="intro">
 <div class="label"><b>✦</b> DIGITAL STUDY LIBRARY</div>

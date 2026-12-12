@@ -12,16 +12,17 @@ const paths={
 function icon(k,n=19){return '<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" '+(k==='git'?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="1.8"')+'><path d="'+paths[k]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
 let courses=[],limit=24
-let simple=get('simple',!!(matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData||navigator.deviceMemory<=2)),rows=get('rows',false),savedOnly=false
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let rows=get('rows',get('mode','')==='simple'||get('simple',false)||!!navigator.connection?.saveData),savedOnly=false
 const saved=new Set(get('saved',[]))
-let mode=get('mode',simple?'simple':'light'), session, generation=0
+let mode=get('mode','light'), session, generation=0
 let loadTimer
-if(!['simple','light','full'].includes(mode))mode='light'
+if(!['light','full'].includes(mode))mode='light'
 const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'')
 function render(){
  const q=$('query').value.toLowerCase().trim().split(/\s+/), f=$('filter').selectedIndex
  $('filter').parentElement.classList.toggle('active',!!f)
- $('cards').classList.toggle('rows',simple||rows)
+ $('cards').classList.toggle('rows',rows)
  $('title').textContent=savedOnly?'Saved subjects':'All subjects'
  $('total').textContent=saved.size||''
  for(let [key,v] of Object.entries({grid:!rows,list:rows,all:!savedOnly,saved:savedOnly}))$(key).setAttribute('aria-pressed',v)
@@ -34,11 +35,11 @@ function render(){
  item.style.cssText='--bg:#'+bg+';--tag:#'+tag+';--tone:#'+tone+';animation-delay:'+Math.min(6,$('cards').childElementCount)*.035+'s'
  item.innerHTML='<div class="cover"></div><span class="code"></span><button class="save">'+icon('mark',20)+'</button><div class="detail"><h3><a target="_blank" rel="noopener"></a></h3><p></p></div><div class="links"><span>'+icon('book')+(url===source?'Open repository':source?'Open subject':'Open link')+'</span><a target="_blank" rel="noopener">'+icon('git',17)+' Source</a></div>'
  const a=item.querySelector('h3 a'),b=item.querySelector('button')
- if(!simple&&!rows){
+ if(!rows){
   const image=new Image()
   image.className='art';image.loading='lazy';image.alt=''
   image.src=artURL(art)
-  item.querySelector('.cover').append(image)
+  item.querySelector('.cover').append(frameCover(image,art))
  }
  a.href=url
  a.textContent=name
@@ -49,7 +50,7 @@ function render(){
  item.querySelector('.code').textContent=code
  function sync(){b.setAttribute('aria-pressed',saved.has(repo));b.setAttribute('aria-label',(saved.has(repo)?'Unsave ':'Save ')+name);$('total').textContent=saved.size||''}
  sync()
- b.onclick=()=>{saved.has(repo)?saved.delete(repo):saved.add(repo);put('saved',[...saved]);sync();if(savedOnly){render();$('saved').focus()}else if(!simple)b.animate?.([{transform:'scale(.8)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:300})}
+ b.onclick=()=>{saved.has(repo)?saved.delete(repo):saved.add(repo);put('saved',[...saved]);sync();if(savedOnly){render();$('saved').focus()}else if(!reducedMotion.matches)b.animate?.([{transform:'scale(.8)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:300})}
  $('cards').append(item)
  })
  const n=$('cards').childElementCount,none=savedOnly&&!saved.size
@@ -61,7 +62,6 @@ function render(){
  $('empty').querySelector('p').textContent=none?'Use the bookmark on a subject to save it on this device.':'Try another topic or clear your filters.'
 }
 function display(){
- document.body.classList.toggle('simple',simple)
  $('mode').value=mode
  $('scene').innerHTML=mode!=='light'?'':'<img src="temple.webp" alt="">'+[[10,24],[22,80],[74,8],[90,70],[80,88],[35,7],[4,56],[94,31]].map(([x,y],i)=>'<b style="left:'+x+'%;top:'+y+'%;animation-delay:-'+i*.7+'s;font-size:'+(10+i%3*6)+'px">✦</b>').join('')
  if(mode!=='full')render()
@@ -73,7 +73,6 @@ async function changeMode(next,failed=false){
  session?.dispose()
  session=null
  mode=next
- simple=mode==='simple'
  const full=mode==='full'
  put('mode',mode)
  $('failure').hidden=!failed
@@ -95,12 +94,11 @@ async function changeMode(next,failed=false){
   }
   return
  }
+ $('loading').hidden=false
+ $('progress').value=0
  $('stage').textContent='Preparing the sky…'
  for(const button of $('hud').querySelectorAll('button'))button.disabled=true
- $('arrival').hidden=false
- $('skip').hidden=false
- let skip=matchMedia('(prefers-reduced-motion: reduce)').matches
- $('skip').onclick=()=>{skip=true;$('skip').hidden=true}
+ $('arrival').hidden=true
  const fail=error=>{
   if(id!==generation)return
   console.warn('Reading hall unavailable',error)
@@ -110,10 +108,9 @@ async function changeMode(next,failed=false){
  const timer=loadTimer=setTimeout(()=>fail('Load timed out'),25000)
  try{
   const {enter}=await import('./hall.js')
-  clearTimeout(timer)
   if(id!==generation){clearTimeout(timer);return}
-  const api={$,saved,artURL,norm,fail,skip:()=>skip,
-   books:()=>courses,catalogReady:()=>!$('collection').hidden,save(repo){
+  const api={$,saved,artURL,norm,fail,loaded:()=>clearTimeout(timer),
+   books:()=>courses,catalogReady:()=>!$('collection').hidden&&discovered,save(repo){
     saved.has(repo)?saved.delete(repo):saved.add(repo)
     put('saved',[...saved])
    }}
@@ -128,7 +125,7 @@ function go(state){limit=24;savedOnly=state;$('query').value='';$('filter').sele
 $('all').onclick=$('empty').querySelector('button').onclick=()=>go(false)
 $('saved').onclick=()=>go(true)
 document.addEventListener('keydown',e=>{if(mode!=='full'&&e.key==='/'&&!e.ctrlKey&&!e.metaKey&&e.target!==$('query')){e.preventDefault();$('query').focus()}})
-document.querySelector('.hero').onpointermove=e=>{if(!simple&&e.pointerType==='mouse')$('scene').style.transform='translate('+((e.clientX/innerWidth-.5)*18)+'px,'+(e.clientY/innerHeight*10-5)+'px)'}
+document.querySelector('.hero').onpointermove=e=>{if(!reducedMotion.matches&&e.pointerType==='mouse')$('scene').style.transform='translate('+((e.clientX/innerWidth-.5)*18)+'px,'+(e.clientY/innerHeight*10-5)+'px)'}
 document.querySelector('.hero').onpointerleave=()=>$('scene').style.transform=''
 
 
@@ -160,8 +157,10 @@ if(!demo&&location.protocol!=='file:'){
 }
 const cache=get('catalog.v2',null)
 if(cache?.data)base=baseRows(cache.data)
+let discovered=!!cache?.data
 refresh();changeMode(mode)
-discover().then(rows=>{base=rows;refresh()}).catch(()=>{})
+discover().then(rows=>{base=rows;refresh()}).catch(()=>{}).finally(()=>{discovered=true})
+setTimeout(()=>{discovered=true},3500)
 const wide=matchMedia("(min-width: 660px)")
 function hint(){$("query").placeholder=wide.matches?"Search by subject, course code, or topic":"Search subjects or codes"}
 hint();wide.addEventListener?.("change",hint)

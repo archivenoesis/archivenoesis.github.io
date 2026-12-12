@@ -58,7 +58,8 @@ function select(e,force=false){
 }
 function preview(){
  $('picture').src=upload?.url||artURL(art)
- $('picture').parentElement.style.setProperty('--bg','#'+(current?.colors||'e9efff').split(' ')[0])
+ $('previewArt').classList.toggle('celestial',!upload&&plainCovers.has(art))
+ $('previewArt').parentElement.style.setProperty('--bg','#'+(current?.colors||'e9efff').split(' ')[0])
  $('pCode').textContent=$('code').value||'CODE'
  $('pTitle').textContent=$('title').value||'Untitled subject'
  $('pDesc').textContent=$('description').value
@@ -85,7 +86,7 @@ function coverList(){
   if(!slug([a.field,...a.words].join(' ')).includes(q))continue
   const b=newButton(a.id,()=>{release();art=a.id;dirty();$('modal').close()})
   const img=new Image();img.loading='lazy';img.alt='';img.src=artURL(a.id)
-  b.prepend(img);$('choices').append(b)
+  b.prepend(frameCover(img,a.id));$('choices').append(b)
  }
 }
 $('choose').onclick=()=>{

@@ -28,6 +28,7 @@ function draw(){
  for(const {id,field} of results){
   const item=document.createElement('section')
   item.innerHTML='<img loading="lazy" width="144" height="144" src="art/'+id+'.webp" alt="'+id+'"><code>cover-'+id+'</code><div><button>Copy tag</button><a href="art/'+id+'.webp" download>Download</a></div>'
+  item.prepend(frameCover(item.querySelector('img'),id))
   const b=item.querySelector('button')
   b.onclick=async()=>{try{await navigator.clipboard.writeText('cover-'+id);b.textContent='Copied';setTimeout(()=>b.textContent='Copy tag',1500)}catch{const r=document.createRange();r.selectNodeContents(item.querySelector('code'));getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Tag selected'}}
   el('gallery').append(item)

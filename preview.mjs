@@ -1,7 +1,7 @@
 // Serve only the public site. The owner Worker runs separately.
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',png:'image/png',json:'application/json',txt:'text/plain',md:'text/plain'}
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',png:'image/png',json:'application/json',txt:'text/plain',md:'text/plain'}
 createServer(async (req,res)=>{
  const path=req.url.split('?')[0]
  const name=path==='/'?'/index.html':path
