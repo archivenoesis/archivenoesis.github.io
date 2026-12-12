@@ -1,5 +1,6 @@
 const $=s=>document.getElementById(s)
 const paths={
+ orbit:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM4 12C-5 22 10 17 17 12S23 4 19 5M12 7v4m-2-2h4',
  library:'M4 4v16M8 4v16M12 6v14M16 4l5 15',
  mark:'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z',
  grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -62,11 +63,12 @@ function render(){
  $('empty').querySelector('p').textContent=none?'Use the bookmark on a subject to save it on this device.':'Try another topic or clear your filters.'
 }
 function display(){
- $('mode').value=mode
+ $('mode').querySelector('[value="'+mode+'"]').checked=true
  $('scene').innerHTML=mode!=='light'?'':'<img src="temple.webp" alt="">'+[[10,24],[22,80],[74,8],[90,70],[80,88],[35,7],[4,56],[94,31]].map(([x,y],i)=>'<b style="left:'+x+'%;top:'+y+'%;animation-delay:-'+i*.7+'s;font-size:'+(10+i%3*6)+'px">✦</b>').join('')
  if(mode!=='full')render()
 }
 async function changeMode(next,failed=false){
+ const refocus=$('mode').contains(document.activeElement)
  const id=++generation
  const selected=failed&&session?.selected()
  clearTimeout(loadTimer)
@@ -80,6 +82,7 @@ async function changeMode(next,failed=false){
  document.body.classList.toggle('exploring',full)
  document.querySelector(full?'#hud':'.options').prepend($('mode'))
  display()
+ if(refocus)$('mode').querySelector(':checked').focus({preventScroll:true})
  if(!full){
   if(selected){
    const book=courses.find(b=>b.id===selected)
@@ -117,7 +120,7 @@ async function changeMode(next,failed=false){
   session=enter(api)
  }catch(error){fail(error)}
 }
-$('mode').onchange=()=>changeMode($('mode').value)
+$('mode').onchange=e=>changeMode(e.target.value)
 for(const v of ['grid','list'])$(v).onclick=()=>{rows=v==='list';put('rows',rows);render()}
 $('query').oninput=$('filter').onchange=()=>{limit=24;render()}
 $('more').onclick=()=>{const y=scrollY;limit+=24;render();scrollTo(0,y);$('cards').children[limit-24]?.querySelector('h3 a').focus({preventScroll:true})}

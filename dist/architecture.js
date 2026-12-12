@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-import {causeway,observatory,clerestory,boughs} from './craft.js'
+import {causeway,observatory,clerestory,boughs,atlasDesk} from './craft.js'
 
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
 const tau=2*pi
@@ -14,7 +14,7 @@ export function bookPosition(i,count){
  return {x:(i%perTier-(size-1)/2)*.227,y:[1.475,2.34,.61][tier]-(i%3)*.012}
 }
 
-export function architecture(scene,renderer){
+export function architecture(scene,renderer,wake){
  const resources=new Set(), own=x=>(resources.add(x),x)
  const cube=own(new T.BoxGeometry()), column=own(new T.CylinderGeometry(.48,.5,1,24))
  const spindle=own(new T.CylinderGeometry(.48,.5,1,6))
@@ -41,6 +41,7 @@ export function architecture(scene,renderer){
  function flush(parent){
   for(const {geo,mat,items} of batches.values()){
    const m=own(new T.InstancedMesh(geo,mat,items.length))
+   m.userData.batch=true
    items.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)})
    parent.add(m)
   }
@@ -60,8 +61,43 @@ export function architecture(scene,renderer){
  function print(parent,map,w,h,x,y,z,ry=0,rx=0,lit=false){
   const mat=own(lit?new T.MeshLambertMaterial({map}):new T.MeshBasicMaterial({map}))
   const m=new T.Mesh(plane,mat)
+  if(map)m.userData.print=true
   m.position.set(x,y,z);m.scale.set(w,h,1);m.rotation.set(rx,ry,0,'YXZ');parent.add(m)
   return m
+ }
+ // Collapse fixed runs of columns, trim and repeated illustrations across
+ // construction groups. Doors, floating steps, the orrery and picking stay local.
+ function pack(parent,moving){
+  parent.updateMatrixWorld(true)
+  const groups=new Map(),local=new T.Matrix4(),color=new T.Color()
+  parent.traverse(m=>{
+   if(m.userData.floating||(!m.userData.batch&&!m.userData.print))return
+   if(m.parent===moving||m.userData.action)return
+   const key=m.userData.print?'print'+m.material.map.id:m.geometry.id+'-'+m.material.id
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(m)
+  })
+  for(const meshes of groups.values()){
+   if(meshes.length<2)continue
+   const first=meshes[0]
+   const count=meshes.reduce((n,m)=>n+(m.count??1),0)
+   const batch=own(new T.InstancedMesh(first.geometry,first.material,count))
+   let k=0
+   for(const m of meshes){
+    if(m.isInstancedMesh){
+     for(let i=0;i<m.count;i++){
+      m.getMatrixAt(i,local);m.getColorAt(i,color)
+      batch.setMatrixAt(k,local.premultiply(m.matrixWorld));batch.setColorAt(k++,color)
+     }
+     resources.delete(m);m.dispose()
+    }else{
+     batch.setMatrixAt(k++,m.matrixWorld)
+     if(m!==first){resources.delete(m.material);m.material.dispose()}
+    }
+    m.removeFromParent()
+   }
+   parent.add(batch)
+  }
  }
  function letter(c,text,x,y,size,width,color='#ffe3a0'){
   c.fillStyle=color;c.font='bold '+size+'px Georgia';c.textAlign='center';c.textBaseline='middle'
@@ -173,11 +209,57 @@ export function architecture(scene,renderer){
   for(const dx of [0,-2048])haze.drawImage(bank.image,x+dx,y,w,h)
  }
  haze.globalAlpha=1
+ // Draw the whole cloud bank in a single pass, with far puffs first.
+ const puffs=[]
  for(let i=0;i<72;i++){
   const a=tau*i/72,r=30+rand()*50
-  const puff=new T.Sprite(bankMat)
-  puff.position.set(r*Math.cos(a),-13+rand()*8,r*Math.sin(a))
-  puff.scale.set(19+rand()*30,5+rand()*10,1);clouds.add(puff)
+  puffs.push({x:r*Math.cos(a),y:-13+rand()*8,z:r*Math.sin(a),w:19+rand()*30,h:5+rand()*10})
+ }
+ const skyMist=own(new T.MeshBasicMaterial({map:bank,depthWrite:false,transparent:true,opacity:.76}))
+ function billboard(shader){
+  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+   vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
+   mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+   gl_Position=projectionMatrix*mvPosition;`)
+ }
+ skyMist.onBeforeCompile=billboard
+ // Additive shafts and halos do not need per-object sorting.
+ function packLight(parent){
+  const runs=new Map()
+  for(const light of parent.children){
+   if(light.material?.blending!==T.AdditiveBlending||(!light.isSprite&&light.geometry!==plane))continue
+   const key=light.material
+   if(!runs.has(key))runs.set(key,[])
+   runs.get(key).push(light)
+  }
+  for(const [source,lights] of runs){
+   if(lights.length<2)continue
+   let material=source
+   if(source.isSpriteMaterial){
+    material=own(new T.MeshBasicMaterial({map:source.map,color:source.color,opacity:source.opacity,
+     blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
+    material.onBeforeCompile=billboard
+   }
+   material.forceSinglePass=true
+   const batch=own(new T.InstancedMesh(plane,material,lights.length))
+   lights.forEach((light,i)=>{
+    light.updateMatrix();batch.setMatrixAt(i,light.matrix)
+    light.removeFromParent()
+   })
+   parent.add(batch)
+  }
+ }
+ const bankMesh=own(new T.InstancedMesh(plane,skyMist,puffs.length))
+ bankMesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ bankMesh.frustumCulled=false;bankMesh.renderOrder=-1;clouds.add(bankMesh)
+ const lastEye=new T.Vector3(0,1e4,0),puffMatrix=new T.Matrix4()
+ function arrangeClouds(eye){
+  if(eye.distanceToSquared(lastEye)<1)return
+  lastEye.copy(eye)
+  for(const p of puffs)p.distance=(eye.x-p.x)**2+(eye.y-p.y)**2+(eye.z-p.z)**2
+  puffs.sort((a,b)=>b.distance-a.distance)
+  puffs.forEach((p,i)=>bankMesh.setMatrixAt(i,puffMatrix.makeScale(p.w,p.h,1).setPosition(p.x,p.y,p.z)))
+  bankMesh.instanceMatrix.needsUpdate=true
  }
  const crescent=paint(512,512,c=>{
   const halo=c.createRadialGradient(256,256,40,256,256,256)
@@ -192,22 +274,25 @@ export function architecture(scene,renderer){
  // Give the landscape a stable seed independent of cloud and star detail.
  seed=144334454
  outside.add(clouds)
- // True circular orbits. Tilt each whole plane, never squash its depth.
- // The front arc dips below the fractured steps, clear of the flight path.
- const orbit=new T.Group()
- orbit.position.set(0,3,0);orbit.rotation.z=.16
- outside.add(orbit)
- const path=own(new T.TorusGeometry(1,.00148,5,192))
- const wire=own(new T.MeshBasicMaterial({color:0xc3ac7a,transparent:true,opacity:.74,depthWrite:false}))
- const inlay=own(new T.MeshBasicMaterial({color:0x9cbde2,transparent:true,opacity:.66,depthWrite:false}))
- for(const [radius,tilt,material,planets] of [
-  [30,.53,wire,[[2.96,1.85],[-.79,1.05]]],
-  [34,.66,inlay,[[.13,3.08],[3.94,1.41]]]
+ // Each plane precesses around its own inclined axis. Even at the shallowest
+ // angle the front arc stays below the ruined steps and clear of the flight.
+ const tracks=[]
+ const path=own(new T.TorusGeometry(1,.0021,5,192))
+ const wire=own(new T.MeshBasicMaterial({color:0xffd27b,transparent:true,opacity:.81,depthWrite:false}))
+ const inlay=own(new T.MeshBasicMaterial({color:0xb4daff,transparent:true,opacity:.77,depthWrite:false}))
+ for(const [radius,tilt,roll,cone,phase,speed,drift,material,planets] of [
+  [30,.89,.32,.35,1.74,.158,-.049,wire,[[2.96,1.85],[-.79,1.05]]],
+  [34,.84,-.33,.32,-1.96,-.121,.043,inlay,[[.43,3.08],[4.03,1.41]]]
  ]){
+  const axis=new T.Group(),planeTilt=new T.Group(),track=new T.Group()
+  axis.position.set(0,6,0);axis.rotation.set(pi/2+tilt,0,roll,'ZXY')
+  planeTilt.rotation.set(cone,0,0,'ZXY')
+  outside.add(axis);axis.add(planeTilt);planeTilt.add(track)
+  tracks.push({planeTilt,track,phase,speed,drift})
   const ring=new T.Mesh(path,material)
-  ring.scale.setScalar(radius);ring.rotation.x=pi/2+tilt
-  orbit.add(ring)
-  const point=angle=>[radius*Math.cos(angle),-radius*Math.sin(angle)*Math.sin(tilt),radius*Math.sin(angle)*Math.cos(tilt)]
+  ring.scale.setScalar(radius)
+  track.add(ring)
+  const point=angle=>[radius*Math.cos(angle),radius*Math.sin(angle),0]
   for(let j=0;j<48;j++){
    const size=j%4?.084:.17
    shape(bead,0xffe6ab,...point(j*tau/48),size,size,size)
@@ -216,11 +301,12 @@ export function architecture(scene,renderer){
    const p=point(angle)
    shape(ball,0x859fc7,...p,size,size,size)
    if(size>1.5){
-    for(const r of [.72,.82])shape(band,gold,...p,size*r,size*r,size*r,1.28,.1,.33)
+    for(const r of [.72,.82])shape(band,gold,...p,size*r,size*r,size*r,-.64,.1,.33)
    }
   }
+  flush(track)
+  track.traverse(m=>{m.userData.floating=true})
  }
- flush(orbit)
  const stone=0xc2bdad,blue=0x283549
  function pillar(x,z,height,tint){
   cyl(tint,x,height/2,z,.73,height,.73)
@@ -232,7 +318,7 @@ export function architecture(scene,renderer){
  }
  box(blue,0,-.68,1,21,1.15,25)
  box(stone,0,-.1,1,21.5,.22,25.5)
- const doors=[]
+ const doors=[],trees=[]
  for(const s of [-1,1]){
   const hinge=new T.Group()
   hinge.position.set(s*1.82,0,9.86);scene.add(hinge);doors.push(hinge)
@@ -603,7 +689,8 @@ export function architecture(scene,renderer){
  flush(outside)
  const inscription=paint(1024,96,c=>{c.fillStyle='#101929';c.fillRect(0,0,1024,96);letter(c,'A R C H I V E   N O E S I S',512,50,56,970)})
  print(outside,inscription,6.8,.56,0,8.04,12.94)
- const signs=[],faces=[],targets=[],spin=new T.Group(),volumes=[]
+ const signs=[],faces=[],targets=[],spin=new T.Group()
+ let pulled=null
  // The ambulatory wraps around three sides and sits outside the interior walls.
  const glazing=paint(256,768,(c,w,h)=>{
   c.fillStyle='#101928';c.fillRect(0,0,w,h)
@@ -667,7 +754,10 @@ export function architecture(scene,renderer){
  }
  flush(outside)
  boughs({own,paint,outside,trees})
+ packLight(outside)
+ pack(outside)
  outside.traverse(mesh=>{
+  if(mesh===bankMesh)return
   if(mesh.isMesh&&(mesh.material.isMeshLambertMaterial||mesh.material.isMeshPhongMaterial)){
    mesh.receiveShadow=true
    mesh.castShadow=mesh.userData.floating!==true
@@ -675,7 +765,7 @@ export function architecture(scene,renderer){
  })
  const effects=new T.Group();room.add(effects)
  const local=(x,z,a)=>{const g=new T.Group();g.position.set(x,0,z);g.rotation.y=a;room.add(g);return g}
- let marble,reflection,plan
+ let marble,reflection,plan,turnRings
  function build(){
   const light=new T.PointLight(0x9de4ff,11,10,1.65)
   light.position.set(0,3,-2);room.add(light)
@@ -855,13 +945,15 @@ export function architecture(scene,renderer){
     }`
   })))
   marble.scale.set(14,19,1);marble.rotation.x=-pi/2;marble.position.y=.02;room.add(marble)
-  let previous=''
+  const lastPosition=new T.Vector3(),lastRotation=new T.Quaternion()
+  let lastAspect=0,lastReflection=-1
   reflection=(renderer,camera,enabled,time)=>{
    uniforms.shine.value=enabled?1:0
    if(!enabled)return
-   const stamp=[...camera.position.toArray(),camera.rotation.x,camera.rotation.y,camera.aspect,Math.floor(time*12)].join('/')
-   if(stamp===previous)return
-   previous=stamp
+   const moving=!lastPosition.equals(camera.position)||!lastRotation.equals(camera.quaternion)
+   if(camera.aspect===lastAspect&&time-lastReflection<(moving?1/30:1/10)&&(!moving||time>0))return
+   lastPosition.copy(camera.position);lastRotation.copy(camera.quaternion)
+   lastAspect=camera.aspect;lastReflection=time
    mirror.copy(camera);mirror.position.y=.04-camera.position.y
    mirror.rotation.x=-camera.rotation.x
    marble.visible=false
@@ -977,6 +1069,8 @@ export function architecture(scene,renderer){
   print(room,portal,4.21,.74,0,6.17,8.68,pi)
   // Clickable floor plan, opposite the personal bookcase.
   flush(room)
+  const index=atlasDesk({room,own,paint,print,letter,dial,shape,box,cyl,ball,flush,wood,gold,dark,flare,effects})
+  index.userData.action='search';targets.push(index)
   const chart=local(4.04,8.58,pi)
   box(wood,0,1.68,-.24,3.98,3.32,.48)
   for(const y of [.18,3.23])box(gold,0,y,.064,3.9,.07,.125)
@@ -1003,6 +1097,13 @@ export function architecture(scene,renderer){
    }
   })
   const invisible=own(new T.MeshBasicMaterial({visible:false}))
+  const binding=own(cube.clone())
+  // One atlas cell per book. The spine, leaves and cover share the same
+  // local UVs on every instance, regardless of the number of populated tiers.
+  const bounds=[[453,490],[321,446],[453,490],[453,490],[4,316],[497,510]]
+  bounds.forEach(([left,right],side)=>{
+   for(let j=0;j<4;j++)binding.attributes.uv.setXY(side*4+j,(j%2?right:left)/512,(j<2?3:477)/480)
+  })
   for(const [x,z,a] of [...bays,savedBay]){
    const group=local(x,z,a)
    box(dark,0,1.63,-.464,3.94,3.26,.06)
@@ -1021,15 +1122,32 @@ export function architecture(scene,renderer){
    const sign=print(group,null,3.53,.416,0,3.05,.458)
    sign.visible=false
    signs.push(sign);targets.push(sign)
-   const face={material:own(new T.MeshBasicMaterial()),group,userData:{}}
+   const mat=own(new T.MeshBasicMaterial())
+   const grid=new T.Vector2()
+   mat.onBeforeCompile=shader=>{
+    shader.uniforms.grid={value:grid}
+    shader.vertexShader='uniform vec2 grid;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+     #include <uv_vertex>
+     #ifdef USE_MAP
+      float cell=float(gl_InstanceID);
+      vMapUv=(vMapUv+vec2(mod(cell,grid.x),floor(cell/grid.x)))/grid;
+      vMapUv.y=1.-vMapUv.y;
+     #endif`)
+   }
+   const face=own(new T.InstancedMesh(binding,mat,caseSize))
+   face.visible=false;face.group=group;face.userData.grid=grid
+   face.boundingSphere=new T.Sphere(new T.Vector3(0,1.5,.5),2.55)
+   group.add(face)
    faces.push(face)
-   face.userData.slots=Array.from({length:caseSize},()=>{
-    // A single box per volume. Its six faces sample a shared bookcase atlas.
-    const volume=new T.Mesh(own(cube.clone()),face.material)
-    group.add(volume);volumes.push(volume)
-    const slot=new T.Mesh(plane,invisible)
-    slot.visible=volume.visible=false;group.add(slot);volume.userData.slot=slot
-    targets.push(slot,volume)
+   face.userData.slots=Array.from({length:caseSize},(_,index)=>{
+    // The slot covers all faces of the resting book, including the exposed
+    // side seen from down the aisle. It never follows the animation.
+    const volume=new T.Mesh(cube,invisible)
+    volume.userData={face,index}
+    // Proxies are outside the render tree. Only intersected cases need
+    // their world-space transforms, even when the room holds 200 books.
+    const slot=new T.Mesh(cube,invisible)
+    slot.visible=volume.visible=false;volume.userData.slot=slot
     return volume
    })
   }
@@ -1058,8 +1176,16 @@ export function architecture(scene,renderer){
     const g=c.createRadialGradient(x,y,0,x,y,r)
     g.addColorStop(0,i%2?'#19437879':'#ffffff78');g.addColorStop(1,'#19376500')
     c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+    // Carry markings across the texture seam as the moon turns.
+    if(x<r||x+r>w){
+     c.save();c.translate(x<r?w:-w,0);c.fillRect(x-r,y-r,2*r,2*r);c.restore()
+    }
    }
+   const poles=c.createLinearGradient(0,0,0,h)
+   for(const t of [0,.16,.84,1])poles.addColorStop(t,t===0||t===1?'#8abddf':'#8abddf00')
+   c.fillStyle=poles;c.fillRect(0,0,w,h)
   })
+  lunar.wrapS=T.RepeatWrapping
   const moon=new T.Mesh(own(new T.SphereGeometry(.56,56,36)),own(new T.MeshBasicMaterial({map:lunar})))
   spin.add(moon)
   const haloMat=own(blueHaze.clone());haloMat.opacity=.89
@@ -1082,10 +1208,33 @@ export function architecture(scene,renderer){
    ray.scale.set(3.1,13,1);ray.position.set(s*3.24,5.75,z)
    ray.rotation.z=-s*.57;effects.add(ray)
   }
+  // Six gimbals, one draw for all bands and one for the moving lights.
+  // Precompute bounds for their whole sweep to avoid culling a tilted hoop.
+  const hoops=own(new T.InstancedMesh(band,brass,6))
+  const lights=own(new T.InstancedMesh(knob,luminous,6))
+  for(const batch of [hoops,lights]){
+   batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   batch.boundingSphere=new T.Sphere(new T.Vector3(),1.44)
+   spin.add(batch)
+  }
   for(let i=0;i<6;i++){
-   const r=.78+.118*i
-   shape(band,gold,0,0,0,r,r,r,i*.53,.41*i,.2)
-   shape(ball,i%2?gold:lit,Math.cos(i)*r,Math.sin(i)*r,0,.09,.09,.09)
+   hoops.setColorAt(i,new T.Color(i%2?0xffce83:gold))
+   lights.setColorAt(i,new T.Color(i%2?0xaeeaff:lit))
+  }
+  turnRings=time=>{
+   spin.rotation.set(0,.24*Math.sin(.17*time),.043*time)
+   moon.rotation.y=time*.105
+   for(let i=0;i<6;i++){
+    const r=.78+.118*i,a=i*2.4+time*(.63-i*.043)
+    const angle=.57+i*1.18+time*(i%2?-1:1)*(.34-i*.031)
+    tmp.position.set(0,0,0);tmp.scale.setScalar(r)
+    tmp.rotation.set(angle,0,i*pi/6,'ZXY')
+    tmp.updateMatrix();hoops.setMatrixAt(i,tmp.matrix)
+    tmp.position.set(r*Math.cos(a),r*Math.sin(a),0).applyQuaternion(tmp.quaternion)
+    tmp.scale.setScalar(.092)
+    tmp.updateMatrix();lights.setMatrixAt(i,tmp.matrix)
+   }
+   hoops.instanceMatrix.needsUpdate=lights.instanceMatrix.needsUpdate=true
   }
   for(let i=0;i<96;i++){
    const a=tau*i/96
@@ -1093,10 +1242,20 @@ export function architecture(scene,renderer){
   }
   shape(band,gold,0,0,0,1.48,1.48,1.48)
   flush(spin)
+  pack(room,spin)
+  packLight(effects)
  }
  const palette=['#182941','#133632','#482333','#352942','#503020','#273344','#293522','#351d27']
  function update(sections,savedCase){
+  // Bookmark changes need only rebuild the saved case, not the room plan.
   const oldMap=plan.material.map
+  const regions=plan.userData.regions
+  if(oldMap&&regions.slice(0,bays.length).every((region,i)=>region.section===sections[i])){
+   regions[bays.length].section=savedCase
+  }else drawPlan(sections,savedCase,oldMap)
+  updateVolumes(sections,savedCase)
+ }
+ function drawPlan(sections,savedCase,oldMap){
   if(oldMap){oldMap.dispose();resources.delete(oldMap)}
   plan.material.map=paint(928,736,(c,w,h)=>{
    c.fillStyle='#101a28';c.fillRect(0,0,w,h)
@@ -1117,11 +1276,14 @@ export function architecture(scene,renderer){
    letter(c,'Browse all subjects',464,655,42,700,'#fff3da')
   })
   plan.material.needsUpdate=true
+ }
+ function updateVolumes(sections,savedCase){
   for(const [index,face] of faces.entries()){
    const section=index===bays.length?savedCase:sections[index],sign=signs[index]
    if(face.userData.section===section)continue
    face.userData.section=section
    for(const v of face.userData.slots){
+    if(pulled===v)pulled=null
     v.visible=v.userData.slot.visible=false
     v.userData.progress=0
    }
@@ -1139,33 +1301,30 @@ export function architecture(scene,renderer){
     c.strokeStyle='#a5824d';c.lineWidth=3;c.strokeRect(7,7,w-14,h-14);c.strokeRect(14,14,w-28,h-28)
     letter(c,(section.saved?'✦':String(number).padStart(2,'0'))+'   •   '+label,512,68,62,951)
    })
-   const n=books.length,width=320,stride=512,scale=.625
+   const n=books.length,width=320,stride=512
+   const scale=Math.min(.625,renderer.capabilities.maxTextureSize/(stride*perTier))
    face.visible=!!n
    if(!n)continue
    const atlasWidth=stride*Math.min(n,perTier),atlasHeight=480*Math.ceil(n/perTier)
+   face.count=n;face.userData.grid.set(Math.min(n,perTier),Math.ceil(n/perTier))
    Object.assign(face.userData,{books,width,stride,scale})
    books.forEach((book,i)=>{
     const volume=face.userData.slots[i],slot=volume.userData.slot
     const height=.714-(i%3)*.024
     const {x,y}=bookPosition(i,n)
     volume.visible=slot.visible=true
-    slot.position.set(x,y,.46)
-    slot.scale.set(.227,height,1)
+    slot.position.set(x,y,.231)
+    slot.scale.set(.227,height,.458)
+    slot.updateMatrix()
     slot.userData={action:'book',book,slot:true,volume}
     volume.position.set(x,y,.231)
     volume.rotation.y=pi/2
     Object.assign(volume.userData,{action:'book',book,progress:0})
     volume.scale.set(.45,height,.216)
-    const uv=volume.geometry.attributes.uv
-    const ox=(i%perTier)*stride,oy=Math.floor(i/perTier)*480
-    // Three.js box face order is right, left (spine), top, bottom, front, back.
-    const bounds=[[453,490],[321,446],[453,490],[453,490],[4,316],[497,510]]
-    bounds.forEach(([left,right],side)=>{
-     for(let j=0;j<4;j++)uv.setXY(side*4+j,(ox+(j%2?right:left))/atlasWidth,1-(oy+(j<2?3:477))/atlasHeight)
-    })
-    uv.needsUpdate=true
+    volume.updateMatrix();face.setMatrixAt(i,volume.matrix)
    })
-   face.material.map=paint(atlasWidth*scale,atlasHeight*scale,(c,w,h)=>{
+   face.instanceMatrix.needsUpdate=true
+   face.material.map=paint(Math.ceil(atlasWidth*scale),Math.ceil(atlasHeight*scale),(c,w,h)=>{
     c.scale(scale,scale)
     books.forEach((b,i)=>{
      c.save()
@@ -1213,9 +1372,10 @@ export function architecture(scene,renderer){
  function nearby(camera,artURL,preload=false){
   const pending=preload?[]:null
   for(const face of faces){
-   if(!face.visible||(!preload&&face.group.getWorldPosition(tmp.position).distanceTo(camera.position)>8&&!face.userData.slots.some(v=>v.userData.progress)))continue
+   if(!face.visible)continue
    const map=face.material.map
    if(map.userData.started)continue
+   if(!preload&&face.group.position.distanceToSquared(camera.position)>64&&!face.userData.slots.some(v=>v.userData.progress))continue
    map.userData.started=true
    const {books,width,stride,scale}=face.userData
    books.forEach((b,i)=>{
@@ -1236,12 +1396,14 @@ export function architecture(scene,renderer){
      const side=ornament?size*.84:size
      ctx.drawImage(img,x+(size-side)/2,216-side/2,side,side);ctx.restore()
      map.needsUpdate=true
+     wake()
     })
     pending?.push(task)
    })
   }
   if(preload)return Promise.all(pending)
  }
+ const indoorFog=new T.Color(0x152440)
  function animate(time,camera,active,dt,decorative,reduced,orbiting){
   const z=orbiting?50:camera.position.z
   heavensSphere.position.copy(camera.position)
@@ -1249,25 +1411,20 @@ export function architecture(scene,renderer){
   moonrise.scale.setScalar(39)
   effects.visible=decorative
   const inside=1-T.MathUtils.smoothstep(z,9,16)
-  scene.fog.color.set(0x63657d).lerp(new T.Color(0x152440),inside)
+  scene.fog.color.set(0x63657d).lerp(indoorFog,inside)
   scene.fog.density=.004+.025*inside
   sun.intensity=2.15-inside*1.5
   ambient.intensity=1.08-inside*.49
   if(decorative&&effects.children.length){
    effects.children[0].position.set(Math.sin(time*.24)*.42,Math.sin(time*.31)*.28,0)
   }
-  orbit.rotation.z=.17+Math.sin(time*.17)*.07
   flow.value=time
   clouds.position.x=Math.sin(time*.05)*3
-  spin.rotation.y=.68*Math.sin(time*.29);spin.rotation.z=time*.09
   doors.forEach((door,i)=>door.rotation.y=(1-2*i)*1.55*(1-T.MathUtils.smoothstep(z,13,21))*T.MathUtils.smoothstep(z,7.08,9.04))
   // Pull the whole book past its neighbours before turning the cover out.
   // Reverse the same path on release, one volume at a time.
-  const returning=volumes.some(v=>v.visible&&v.userData.progress>0&&v!==active)
-  for(const v of volumes)if(v.visible){
+  function pose(v,show){
    const state=v.userData
-   const selected=v===active
-   const show=selected&&(!returning||reduced)
    const p=state.progress=reduced?Number(show):T.MathUtils.clamp(state.progress+dt*(show?1.7:-2.6),0,1)
    const pull=T.MathUtils.smoothstep(p,0,.61),turn=T.MathUtils.smoothstep(p,.53,1)
    v.position.z=.231+pull*.548+turn*.18
@@ -1275,13 +1432,49 @@ export function architecture(scene,renderer){
    v.scale.set(.45+turn*.24,state.slot.scale.y*(1+turn*.46),.216)
    v.rotation.y=(1-turn)*pi/2
    if(turn){
-    const eye=v.parent.worldToLocal(tmp.position.copy(camera.position))
+    const eye=state.face.group.worldToLocal(tmp.position.copy(camera.position))
     v.rotation.y+=turn*T.MathUtils.clamp(Math.atan2(eye.x-v.position.x,eye.z-v.position.z),-.7,.7)
    }
+   v.updateMatrix()
+   state.face.setMatrixAt(state.index,v.matrix)
+   state.face.instanceMatrix.needsUpdate=true
   }
+  if(pulled&&pulled!==active){
+   pose(pulled,false)
+   if(!pulled.userData.progress)pulled=null
+  }
+  if(active?.visible&&(!pulled||pulled===active))pose(pulled=active,true)
   outside.visible=z>8.8
-  if(outside.visible)floatRuins(reduced?0:time)
-  room.visible=!orbiting
+  if(outside.visible){
+   for(const {planeTilt,track,phase,speed,drift} of tracks){
+    planeTilt.rotation.z=phase+time*speed
+    track.rotation.z=-phase+time*drift
+   }
+   arrangeClouds(camera.position)
+   floatRuins(reduced?0:time)
+  }
+  room.visible=z<22
+  if(room.visible)turnRings?.(time)
  }
- return {build,update,nearby,animate,reflect:(...args)=>reflection?.(...args),targets,dispose(){sun.shadow.dispose();resources.forEach(x=>x.dispose());resources.clear();images.clear()}}
+ const candidates=[],hits=[],range=new T.Sphere()
+ function hitTest(ray,held=pulled){
+  candidates.length=hits.length=0
+  for(const object of targets)if(object.visible)candidates.push(object)
+  for(const face of faces){
+   if(!face.visible||!ray.ray.intersectsSphere(range.copy(face.boundingSphere).applyMatrix4(face.matrixWorld)))continue
+   for(let i=0;i<face.count;i++){
+    const v=face.userData.slots[i],slot=v.userData.slot
+    slot.matrixWorld.multiplyMatrices(face.matrixWorld,slot.matrix)
+    candidates.push(slot)
+    // The visible cover can extend an existing hover or take a click, but
+    // a retracting book passing under the cursor cannot start a new hover.
+    if(v===pulled&&v===held){
+     v.matrixWorld.multiplyMatrices(face.matrixWorld,v.matrix)
+     candidates.push(v)
+    }
+   }
+  }
+  return ray.intersectObjects(candidates,false,hits)[0]
+ }
+ return {build,update,nearby,animate,prepare(){room.visible=true},reflect:(...args)=>reflection?.(...args),hitTest,dispose(){sun.shadow.dispose();resources.forEach(x=>x.dispose());resources.clear();images.clear()}}
 }

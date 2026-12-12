@@ -2,6 +2,155 @@ import * as T from './vendor/three.module.min.js'
 
 const pi=Math.PI,tau=pi*2
 
+// The recess below the great window. All of the gilt lines, star fields
+// and graduations are ink on one sheet, inside a frame with real depth.
+function celestialAtlas(paint,letter,dial){
+ let seed=781
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ return paint(1600,750,(c,w,h)=>{
+  const circle=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,tau)}
+  const tint=c.createLinearGradient(0,0,w,h)
+  ;['#88542f','#ffd789','#edb762','#ffeca7','#b16c38'].forEach((v,i)=>tint.addColorStop(i/4,v))
+  c.fillStyle='#102138';c.fillRect(0,0,w,h)
+  c.strokeStyle=tint
+  for(const d of [10,18,34]){
+   c.lineWidth=d===18?5:2;c.strokeRect(d,d,w-2*d,h-2*d)
+  }
+  for(const x of [42,w-42])for(const y of [42,h-42]){
+   c.save();c.translate(x,y);c.scale(x>800?-1:1,y>375?-1:1)
+   for(const r of [122,133,148,208,215]){
+    c.beginPath();c.arc(0,0,r,0,pi/2);c.stroke()
+   }
+   dial(c,57,57,43);c.restore()
+  }
+  for(const [i,x] of [440,1160].entries()){
+   c.save();c.translate(x,375)
+   c.save();circle(0,0,284);c.clip()
+   const sky=c.createRadialGradient(0,0,5,0,0,284)
+   sky.addColorStop(0,'#26618a');sky.addColorStop(.67,'#143e62');sky.addColorStop(1,'#0a1c36')
+   c.fillStyle=sky;c.fillRect(-284,-284,568,568)
+   // A band of pale nebulae crosses both halves of the chart.
+   for(let j=0;j<450;j++){
+    const u=rnd()*590-295,v=(rnd()+rnd()+rnd()-1.5)*106+u*(i?.63:-.63)+76
+    const r=2+rnd()*26
+    circle(u,v,r);c.fillStyle=j%3?'#ace4fb0b':'#adc2ff0c';c.fill()
+   }
+   c.lineWidth=1.3;c.strokeStyle='#98e2ff55'
+   for(let k=1;k<=6;k++){
+    circle(0,0,46*k);c.stroke()
+    c.beginPath();c.ellipse(0,0,46*k,284,0,0,tau);c.stroke()
+   }
+   for(let j=0;j<1800;j++){
+    const u=rnd()*568-284,v=rnd()*568-284,r=.38+rnd()**6*1.93
+    c.fillStyle=j%3?'#dfefeea8':'#ffe1a9';c.fillRect(u,v,r,r)
+   }
+   for(let j=0;j<18;j++){
+    const a=j*2.4,d=Math.sqrt((j+.4)/18)*244
+    let u=d*Math.cos(a),v=d*Math.sin(a)
+    c.strokeStyle='#f7d696aa';c.lineWidth=1.6
+    for(let k=0;k<6;k++){
+     const f=a+k*.71+rnd()*2,step=21+rnd()*29
+     c.beginPath();c.moveTo(u,v);u+=Math.cos(f)*step;v+=Math.sin(f)*step
+     c.lineTo(u,v);c.stroke()
+     c.fillStyle=k%3?'#fff2c6':'#ffffff'
+     circle(u,v,k%3?2.4:4);c.fill()
+     if(!k){c.fillRect(u-10,v-1,20,2);c.fillRect(u-1,v-10,2,20)}
+    }
+   }
+   c.restore()
+   c.strokeStyle=tint
+   for(const r of [284,291,312,337,343]){
+    c.lineWidth=r===284||r===337?4:1.8;circle(0,0,r);c.stroke()
+   }
+   for(let j=0;j<144;j++){
+    c.fillStyle=tint;c.fillRect(-1,-312,2,j%6?10:21)
+    if(j%6===0)letter(c,String(j/6||24),0,-324,20,36)
+    c.rotate(tau/144)
+   }
+   c.restore()
+  }
+  for(const y of [141,609])dial(c,800,y,73)
+  for(const x of [76,800,1524])for(let y=261;y<510;y+=57){
+   c.save();c.translate(x,y);c.rotate(pi/4);c.fillStyle=tint;c.fillRect(-6,-6,12,12);c.restore()
+  }
+  for(const x of [116,1484]){
+   const light=c.createRadialGradient(x,542,12,x,542,358)
+   light.addColorStop(0,'#ffb14f78');light.addColorStop(1,'#d47a3900')
+   c.fillStyle=light;c.fillRect(0,0,w,h)
+  }
+  for(let j=0;j<23000;j++){
+   c.fillStyle=j%2?'#ffdc8914':'#07112026';c.fillRect(rnd()*w,rnd()*h,1+rnd()*3,2)
+  }
+ })
+}
+
+export function atlasDesk({room,own,paint,print,letter,dial,shape,box,cyl,ball,flush,wood,gold,dark,flare,effects}){
+ const chart=celestialAtlas(paint,letter,dial)
+ box(wood,0,1.9,-9.29,4.04,1.93,.23)
+ print(room,chart,3.64,1.706,0,1.91,-9.16)
+ for(const s of [-1,1]){
+  const x=s*1.9
+  cyl(wood,x,1.9,-9.1,.195,1.9,.195)
+  for(const y of [1.1,1.22,2.6,2.72])cyl(gold,x,y,-9.1,.218,.054,.218)
+  for(const w of [1.812,1.99])box(gold,s*w,1.9,-9.025,.034,1.78,.06)
+  box(wood,0,1.91+s*.885,-9.1,4,.083,.28)
+  box(gold,0,1.91+s*.853,-8.946,4,.026,.032)
+ }
+ // Recessed drawers and brass pulls under the walnut writing surface.
+ box(dark,0,.49,-8.695,3.59,.95,1.246)
+ for(const [y,width,d,tint] of [[.09,3.77,1.36,wood],[.174,3.71,1.34,gold],[.872,3.75,1.39,gold],[.935,3.86,1.48,wood]]){
+  box(tint,0,y,-8.695,width,y===.09?.149:tint===gold?.026:.1,d)
+ }
+ for(const x of [-1.29,-.43,.43,1.29])for(const y of [.365,.694]){
+  box(wood,x,y,-8.054,.811,.289,.105)
+  box(0x723f2a,x,y,-7.995,.729,.218,.021)
+  box(gold,x,y,-7.976,.25,.091,.026)
+  shape(ball,gold,x,y,-7.927,.085,.085,.094)
+ }
+ for(const s of [-1,1]){
+  for(const [u,z,h] of [[1.47,-8.59,.68],[1.23,-8.39,.43],[1.64,-8.29,.295]]){
+   const x=s*u
+   cyl(gold,x,1.012,z,.196,.05,.196)
+   cyl(gold,x,1+h*.17,z,.052,h*.34,.052)
+   cyl(gold,x,1+h*.34,z,.142,.047,.142)
+   cyl(0xffdfa7,x,1+h*.67,z,.086,h*.66,.086)
+   shape(ball,0xffe6ab,x,1.066+h,z,.044,.112,.044)
+   flare(effects,x,1.065+h,z+.032,.97)
+  }
+ }
+ // A bound index on a sloped book rest. The pages bow out of the gutter.
+ const tilt=-.86
+ box(wood,0,1.084,-8.52,.86,.205,.28)
+ box(dark,0,1.174,-8.39,1.23,.779,.078,tilt)
+ box(gold,0,1.012,-8.073,1.25,.058,.07)
+ box(0x792428,0,1.214,-8.356,1.18,.724,.036,tilt)
+ box(0xb7925d,0,1.245,-8.329,1.133,.673,.052,tilt)
+ flush(room)
+ const pages=paint(1024,616,(c,w,h)=>{
+  const paper=c.createLinearGradient(0,0,w,0)
+  for(const [at,tint] of [[0,'#c08a49'],[.08,'#ffedbc'],[.38,'#efd299'],[.49,'#bb8b55'],[.5,'#684334'],[.52,'#d4a868'],[.63,'#ffebb5'],[.91,'#fff2ca'],[1,'#b98a59']])paper.addColorStop(at,tint)
+  c.fillStyle=paper;c.fillRect(0,0,w,h)
+  c.strokeStyle='#893d24'
+  for(const x of [0,512])for(const d of [26,36]){
+   c.lineWidth=d===26?4:2;c.strokeRect(x+d,d,512-d*2,h-d*2)
+  }
+  c.fillStyle='#193c56';c.beginPath();c.arc(256,308,180,0,tau);c.fill()
+  dial(c,256,308,176)
+  letter(c,'✦',768,151,77,112,'#9d472d')
+  letter(c,'Index',768,273,119,372,'#492521')
+  letter(c,'Search subjects',768,376,50,371,'#663229')
+  letter(c,'❦',768,477,73,96,'#9d472d')
+ })
+ const book=print(room,pages,1.13,.672,0,1.267,-8.31,0,tilt)
+ book.geometry=own(new T.PlaneGeometry(1,1,48,1))
+ const pos=book.geometry.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const u=Math.abs(pos.getX(i))*2
+  pos.setZ(i,.045*Math.sin(pi*Math.sqrt(u)))
+ }
+ return book
+}
+
 // Each tread is a pair of stones sharing a fault line. Build bevels, lit
 // fracture lips and rough undersides into a single flight of steps.
 export function causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,stone,blue,gold,warm}){
@@ -368,35 +517,85 @@ export function clerestory({room,own,paint,print,shape,cyl,box,band,ball,flush,g
  flare(effects,0,10.98,-8.76,6.8,blueHaze)
 }
 
-// Intersecting sprays break up the silhouettes of the dense evergreen cores.
-// No billboard rotation, so the tree keeps its shape from every orbit angle.
-export function boughs({own,paint,outside,trees,plane}){
+// Radial whorls of bent boughs share one needle texture. The trunk and
+// crown keep their volume from above, below and along the flight path.
+export function boughs({own,paint,outside,trees}){
  let seed=782
  const rng=()=>((seed=seed*16807%2147483647)/2147483647)
- const needles=paint(256,512,(c,w,h)=>{
-  for(let k=0;k<380;k++){
-   const t=rng(),sign=k%2?1:-1,y=h*(.89-.85*t)
-   const span=w*(.18+.3*rng())*(1-t)**.74
-   const tilt=.4-.66*t
-   const tint=['#24483e','#365f51','#537657','#35584c','#79955e'][Math.floor(rng()*5)]
-   for(let j=0;j<24;j++){
-    const u=j/24,x=128+sign*u*span,v=y+span*tilt*u-13*u*u
-    c.fillStyle=j<10?'#16342f':tint
-    c.beginPath();c.moveTo(x-5,v+4);c.lineTo(x+5,v+3)
-    c.lineTo(x+sign*(4+rng()*11),v-7-rng()*17);c.closePath();c.fill()
+ const needles=paint(384,192,(c,w,h)=>{
+  const twig=(x,y,u,v,size,color)=>{
+   c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=size;c.stroke()
+  }
+  c.lineCap='round'
+  twig(0,96,378,96,5,'#7d6a47')
+  for(let j=0;j<54;j++){
+   const t=j/55,x=t*355,side=j%2?1:-1
+   const spread=(.63+.37*rng())*Math.sin(pi*(.09+.9*t))**.67
+   const dx=(w-x)*.3+16,dy=side*79*spread
+   twig(x,96,x+dx,96+dy,3,'#40543c')
+   for(let k=0;k<26;k++){
+    const f=k/26,u=x+f*dx,v=96+f*dy
+    const a=(k%2?-.53:.53)+Math.atan2(dy,dx)
+    const len=(.55+rng()*.62)*(20-9*f)
+    const hue=85+rng()*24,light=25+t*20+f*17+rng()*13
+    twig(u,v,u+len*Math.cos(a),v+len*Math.sin(a),2+rng()*3,'hsl('+hue+' 34% '+light+'%)')
    }
   }
  })
- const leaves=own(new T.InstancedMesh(plane,own(new T.MeshLambertMaterial({map:needles,side:T.DoubleSide,alphaTest:.4})),trees.length*3))
- const p=new T.Object3D()
- trees.forEach(([x,y,z,h],i)=>{
-  for(let j=0;j<3;j++){
-   p.position.set(x,y+h*.52,z);p.rotation.set((rng()-.5)*.08,j*pi/3+i,.055*(rng()-.5))
-   p.scale.set(h*(.79+rng()*.22),h*1.04,1);p.updateMatrix()
-   leaves.setMatrixAt(i*3+j,p.matrix)
+ const bark=own(new T.MeshLambertMaterial({color:0x594433}))
+ const trunks=own(new T.InstancedMesh(own(new T.CylinderGeometry(.006,.029,.89,7)),bark,trees.length))
+ const foliage=own(new T.MeshLambertMaterial({map:needles,vertexColors:true,side:T.DoubleSide,alphaTest:.35,alphaToCoverage:true}))
+ outside.add(trunks)
+ const pose=new T.Object3D()
+ for(let variant=0;variant<3;variant++){
+  const vertices=[],uv=[],colors=[],indices=[]
+  const tiers=[13,16,9][variant]
+  for(let layer=0;layer<tiers;layer++){
+   const f=layer/tiers,n=Math.round(8-3*f)
+   for(let j=0;j<n;j++){
+    const a=layer*2.39+j*tau/n+rng()*.42
+    const length=(.26+rng()*.1)*(1-f)**.83*(.83+.17*Math.sin(pi*f))
+    const height=.19+f*.823+rng()*.034
+    const droop=(.14+rng()*.22)*(1-f)-.41*f
+    const width=length*(.43+rng()*.16),start=vertices.length/3
+    const tone=new T.Color().setHSL(.32+rng()*.08,.32,.49+.2*f+rng()*.12)
+    for(let k=0;k<3;k++){
+     const t=k*.5,r=t*length,y=height-r*droop+length*.15*t*t*t
+     for(let side=-1;side<=1;side++){
+      const d=side*width
+      vertices.push(r*Math.cos(a)-d*Math.sin(a),y-Math.abs(d)*.35,r*Math.sin(a)+d*Math.cos(a))
+      uv.push(t,(side+1)/2)
+      const light=.38+t*.69
+      colors.push(tone.r*light,tone.g*light,tone.b*light)
+     }
+    }
+    for(const k of [0,1,3,4]){
+     const p=start+k
+     indices.push(p,p+1,p+3,p+1,p+4,p+3)
+    }
+   }
   }
+  const geo=own(new T.BufferGeometry())
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  const chosen=trees.filter(([x,,z],i)=>Math.hypot(x,z)>30?variant===2:i%2===variant)
+  const canopy=own(new T.InstancedMesh(geo,foliage,chosen.length))
+  chosen.forEach(([x,y,z,h,width],i)=>{
+   const w=h*width
+   pose.rotation.set((rng()-.5)*.09,rng()*tau,(rng()-.5)*.07)
+   pose.position.set(x,y,z);pose.scale.set(w,h,w);pose.updateMatrix()
+   canopy.setMatrixAt(i,pose.matrix)
+   canopy.setColorAt(i,new T.Color().setRGB(.65+rng()*.48,.8+rng()*.4,.8+rng()*.55))
+  })
+  outside.add(canopy)
+ }
+ pose.rotation.set(0,0,0)
+ trees.forEach(([x,y,z,h],i)=>{
+  pose.position.set(x,y+.44*h,z);pose.scale.setScalar(h);pose.updateMatrix()
+  trunks.setMatrixAt(i,pose.matrix)
  })
- outside.add(leaves)
 }
 
 

@@ -24,15 +24,18 @@ async function tab(options={},entries=[],repos){
  })
  await page.goto(origin)
  await page.waitForSelector('#collection')
- return {page,traffic,mode:m=>page.selectOption('#mode',m)}
+ return {page,traffic,mode:m=>page.click('#mode input[value='+m+']')}
 }
 try{
  const {page:p,traffic,mode}=await tab()
- assert.deepEqual(await p.locator('#mode option').allTextContents(),['Light','Full'])
+ assert.deepEqual(await p.locator('#mode label').allTextContents(),['Lite','Full'])
  await p.click('#list')
  assert(!traffic.some(path=>/three|hall|architecture|craft/.test(path)))
  assert.equal(await p.locator('#filter option').count(),4)
- await mode('full');await p.waitForSelector('#loading');await mode('light')
+ await p.focus('#mode :checked')
+ await p.keyboard.press('ArrowRight');await p.waitForSelector('#loading')
+ await p.keyboard.press('ArrowLeft')
+ assert.equal(await p.inputValue('#mode :checked'),'light')
  assert.equal(await p.locator('canvas').count(),0)
  await mode('full')
  await p.waitForSelector('canvas')
@@ -70,6 +73,34 @@ try{
  await p.focus('#doors');await p.keyboard.press('Enter')
  await p.waitForSelector('#outside')
  assert.equal(await p.innerText('#outside'),'Go outside')
+ // From the entrance, aim at the exposed side of CSC 155, outside the
+ // original spine plane. A moving hit box used to lose this stationary ray.
+ async function look(dx,dy){
+  await p.mouse.move(780,320);await p.mouse.down()
+  await p.mouse.move(780+dx,320+dy);await p.mouse.up()
+ }
+ await look(-100,49)
+ await p.mouse.move(379,361)
+ await p.waitForSelector('#guide:has-text("CSC 155")',{timeout:3000})
+ assert(await p.locator('#guide').evaluate(async guide=>{
+  const start=performance.now()
+  while(performance.now()-start<1200){
+   await new Promise(requestAnimationFrame)
+   if(!guide.textContent.includes('CSC 155'))return false
+  }
+  return true
+ }),'A stationary cursor should keep the same book open')
+ await p.mouse.click(379,361)
+ assert.equal(await p.textContent('#contents h2'),'Operating Systems')
+ await p.keyboard.press('Escape')
+ await p.click('#directory');await p.click('#contents button:has-text("Physics")')
+ // Turn from the Physics bay to the open index below the stained glass.
+ await look(-184,19)
+ await p.keyboard.press('Enter')
+ await p.waitForSelector('#contents input[type=search]',{timeout:3000})
+ assert.equal(await p.textContent('#contents h2'),'Find a subject')
+ await p.keyboard.press('Escape');await p.click('#home')
+ console.log('Angled book hover, selection and reading desk search passed')
  await p.keyboard.down('w');await p.waitForTimeout(850);await p.keyboard.up('w')
  await p.keyboard.press('Enter')
  await p.waitForSelector('#panel[open]')
@@ -108,7 +139,7 @@ try{
  await p.waitForSelector('#contents img')
  await p.evaluate(()=>document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
  await p.waitForSelector('#failure')
- assert.equal(await p.inputValue('#mode'),'light')
+ assert.equal(await p.inputValue('#mode :checked'),'light')
  assert.equal(await p.textContent('#cards h3'),'Operating Systems')
  await p.goto(origin+'/admin.html#demo')
  await p.fill('#title','Preview study')
@@ -134,7 +165,7 @@ try{
  const {page:large}=await tab({reducedMotion:'reduce'},items.slice(0,200),repos.slice(0,200))
  await large.evaluate(()=>localStorage.setItem('noesis.saved',JSON.stringify(Array.from({length:28},(_,i)=>'Orbit'+i))))
  await large.reload()
- await large.selectOption('#mode','full')
+ await large.click('#mode input[value=full]')
  await large.waitForSelector('#doors')
  await large.click('#doors');await large.waitForSelector('#outside')
  await large.click('#directory')
@@ -167,7 +198,7 @@ try{
  items.push({id:'link:0',code:'EXT',title:'Independent resource',url:'https://example.org/manual',field:'Astronomy',art:'library',description:'Test'})
  items.push({id:'repo:phy081',hidden:true},{id:'repo:csc155',url:'https://example.org/change'})
  const {page:m}=await tab({isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}},items,repos)
- await m.selectOption('#mode','full');await m.waitForSelector('#doors')
+ await m.tap('#mode input[value=full]');await m.waitForSelector('#doors')
  await m.tap('#doors');await m.waitForSelector('#stick')
  const touch=await m.context().newCDPSession(m)
  for(const [type,x,y] of [['touchStart',78,766],['touchMove',78,726],['touchEnd']]){
@@ -211,17 +242,17 @@ try{
  await m.fill('#contents input','CSC 155')
  assert.equal(await m.getAttribute('#matches a','href'),'https://example.org/change')
  await m.tap('#dismiss')
- await m.selectOption('#mode','light')
+ await m.tap('#mode input[value=light]')
  await m.evaluate(()=>{localStorage.removeItem('noesis.mode');localStorage['noesis.simple']='true'})
  await m.reload()
- assert.equal(await m.inputValue('#mode'),'light')
+ assert.equal(await m.inputValue('#mode :checked'),'light')
  assert.equal(await m.getAttribute('#list','aria-pressed'),'true')
  await m.close()
  const {page:f}=await tab()
  await f.route('**/hall.js',r=>r.abort())
- await f.selectOption('#mode','full')
+ await f.click('#mode input[value=full]')
  await f.waitForSelector('#failure')
- assert.equal(await f.inputValue('#mode'),'light')
+ assert.equal(await f.inputValue('#mode :checked'),'light')
  await f.close()
  assert.deepEqual(errors,[])
  console.log('Touch, large catalog, reduced motion, migration and module failure passed')

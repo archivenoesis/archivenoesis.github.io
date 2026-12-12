@@ -6,16 +6,16 @@ ArchiveNoesis is a study library for digital textbooks, interactive reviewers, p
 
 Read SETUP.md and inspect the current checkout and Git diff before making changes. Edit the project files directly. Keep unrelated work intact. Check what has actually been implemented before treating a design goal as complete.
 
-This handoff contains Light and walkable Full modes, automatic discovery, an owner dashboard and a Cloudflare Worker. Keep model branding out of the interface. The Full lifecycle and controls live in dist/hall.js. Geometry, material generation, cover streaming and picking targets live in dist/architecture.js. dist/craft.js builds the broken staircase, trees, copper roof and stained glass. Keep those modules and dist/vendor lazy. See dist/README.md for local testing and dependency details.
+This handoff contains Lite and walkable Full modes, automatic discovery, an owner dashboard and a Cloudflare Worker. Keep model branding out of the interface. The Full lifecycle and controls live in dist/hall.js. Geometry, material generation, cover streaming and picking targets live in dist/architecture.js. dist/craft.js builds the broken staircase, trees, copper roof and stained glass. Keep those modules and dist/vendor lazy. See dist/README.md for local testing and dependency details.
 
 ## Two reader modes
 
 | Mode | Experience |
 | --- | --- |
-| Light | Keep the existing animated 2D site for weaker devices. Retain the floating library illustration, illustrated cards, grid/list switch and mobile layout. |
+| Lite | Keep the existing animated 2D site for weaker devices. Retain the floating library illustration, illustrated cards, grid/list switch and mobile layout. |
 | Full | Render a real 3D floating library. Start in orbit, fly through the entrance only after the reader selects the doors, then let readers roam the interior and choose books by category. |
 
-Keep the mode selector independent of grid/list. Use Light by default and Full by explicit choice. Migrate retired Simple mode to Light with a list default when no list preference exists. Remember the choice in noesis.mode. Preserve migration from noesis.simple without losing noesis.saved or the list preference. Let readers leave Full during loading, during the flight and while exploring.
+Keep the Lite and Full radio buttons independent of grid/list. Use Lite by default and Full by explicit choice. Migrate retired Simple mode to Lite with a list default when no list preference exists. Keep the existing noesis.mode values `light` for Lite and `full` for Full. Preserve migration from noesis.simple without losing noesis.saved or the list preference. Let readers leave Full during loading, during the flight and while exploring.
 
 ## Full mode experience
 
@@ -23,7 +23,7 @@ Keep the mode selector independent of grid/list. Use Light by default and Full b
 2. **Enter the building.** Wait in the exterior orbit after loading. Only a click, tap or keyboard activation of the doors starts the flight. Face doors only resets the orbit. Choosing a shelf outside queues it for arrival. Frame the columns as the camera passes between them. Let the bright sky give way to a warmly lit reading hall. Ease to a stop at eye height facing the directory. Avoid clipping, abrupt cuts, artificial loading delays and camera roll. Offer Skip flight after door activation and honor reduced motion.
 3. **Hand over movement.** The doors and Go outside button open a full orbit. Verify mouse, keyboard and touch controls, zoom and re-entry. Readers can walk, turn, approach shelves and inspect individual books from different angles. Build navigable geometry with real depth, occlusion and collisions. A zoom into the illustration or a prerecorded tour alone does not meet the goal. Give the room a recognizable central landmark and a way back to the entrance.
 4. **Browse by discipline.** Give categories readable signs, distinctive shelf markers and logical locations. Use the live catalog to place books. Selecting a spine reveals its cover, course code, title, description, bookmark, destination and source when available. Open external material only after an explicit action. Closing details returns the reader to the same shelf.
-5. **Keep study tasks fast.** Search and saved subjects remain available from anywhere. A reader can go straight to a shelf, open a result immediately or switch to Light. Include a directory and a reset-position action so nobody gets lost.
+5. **Keep study tasks fast.** Search and saved subjects remain available from anywhere. A reader can go straight to a shelf, open a result immediately or switch to Lite. Include a directory and a reset-position action so nobody gets lost.
 
 Use original architecture, materials and ambient details. Suggested touches include moving clouds below the island, daylight across balconies, subtle dust in shafts of light and a book easing out of its shelf. Prioritize spatial clarity, readable text and smooth interaction. The library should still work with every decorative effect disabled.
 
@@ -34,7 +34,9 @@ Use original architecture, materials and ambient details. Suggested touches incl
 - Keep accessible HTML controls, named buttons, keyboard navigation, visible focus and a catalog that can be used without spatial navigation. Keep audio optional and off by default.
 - Load the renderer, models and textures only when Full is requested. Keep the public site compatible with GitHub Pages. A dynamically imported Three.js module is one possible approach. Record any new build steps, dependency versions and asset licenses.
 - Reuse meshes and materials for shelves and book spines. Stream nearby covers, cap pixel ratio, reduce effects under load and pause rendering in background tabs. Dispose of GPU resources, events and frame loops when leaving Full.
-- If 3D initialization fails, assets time out or the graphics context is lost, offer an immediate return to Light with search, selection and bookmarks intact. Prevent loops that keep retrying a failed Full preference.
+- Keep the two circular orbital tracks on independent inclined axes with the front arcs below the stairs. Keep the planets attached to their tracks and the six indoor rings animated independently. Use instanced branches for the trees, shared static geometry for the building and one instanced book mesh per case. Keep the canvas paused behind dialogs and request a frame when reduced-motion readers interact.
+- Test book hover against the whole stationary shelf slot. The extended cover can keep an existing hover, but a returning cover must never start one. The open index on the desk beneath the tall window opens the same search as the toolbar.
+- If 3D initialization fails, assets time out or the graphics context is lost, offer an immediate return to Lite with search, selection and bookmarks intact. Prevent loops that keep retrying a failed Full preference.
 
 ## One catalog across every mode
 
@@ -62,9 +64,9 @@ Run the checks relevant to the change. From the project root, the existing backe
 For the Full mode milestone, verify the following on desktop and mobile where available.
 
 - Cold load stays outside until the reader selects the doors. Check that dragging over the door does not start the flight. Skip, reduced motion and switching modes work throughout.
-- Walk to a category, inspect a book, bookmark it, open its actual destination and return. Confirm the bookmark also appears in Light.
+- Walk to a category, hover a book from an angle and hold the pointer still through the full animation. Check the desk index, inspect a book, bookmark it, open its actual destination and return. Confirm the bookmark also appears in Lite.
 - Test a new category, an external link, a hidden entry, a changed destination, missing artwork and a large synthetic catalog. Keep fixtures out of the live catalog.
-- Check unavailable GitHub, failed 3D loading, repeated mode switching and slow devices. Verify Light makes no 3D asset requests. Report measured results with device and browser details instead of assuming performance.
+- Check unavailable GitHub, failed 3D loading, repeated mode switching and slow devices. Verify Lite makes no 3D asset requests. Report measured results with device and browser details instead of assuming performance.
 - Confirm editor changes reach the same books in every mode. Distinguish local demo results from real publication.
 
 Keep this file current as the project evolves. Describe work completed, remaining gaps, files changed and tests run in the handoff.

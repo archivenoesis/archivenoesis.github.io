@@ -34,14 +34,31 @@ export function enter(api){
  on(canvas,'webglcontextlost',()=>api.fail('Graphics context lost'))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.05,210)
  const ray=new T.Raycaster(),pointer=new T.Vector2()
- let model,sections=[],page=0,ready=false,phase=0,frame,last=0,flight=0,time=0,slow=0
- let pixelRatio=Math.min(devicePixelRatio,1.65),yaw=0,pitch=0,drag,joystick,dx=0,dy=0,hover,effects=true
+ let model,sections=[],page=0,ready=false,phase=0,frame=0,last=0,flight=0,time=0,slow=0
+ function wake(){
+  if(!frame&&!panel.open&&!document.hidden&&!ac.signal.aborted)frame=requestAnimationFrame(draw)
+ }
+ function pause(){
+  cancelAnimationFrame(frame);frame=last=0
+ }
+ const nativeRatio=Math.min(devicePixelRatio,1.65)
+ let pixelRatio=nativeRatio,yaw=0,pitch=0,drag,joystick,dx=0,dy=0,hover,effects=true
+ let activeUntil=0,fast=0,hoverGrace=0
+ function interact(){activeUntil=performance.now()+4000;wake()}
  const exterior=$('outside')
  let orbiting=false,azimuth=0,elevation=.22,zoom=1,returning=null,leaving=false
- const radius=()=>T.MathUtils.clamp(38/camera.aspect,59.5,69)
+ const radius=()=>T.MathUtils.clamp(38/camera.aspect,62.5,69)
+ // Widen the lens for portrait orbit rather than retreat through the satellites.
+ function lens(blend){
+  const fit=Math.min(1,camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))*radius()/42)
+  const value=1+(fit-1)*blend
+  if(camera.zoom!==value){camera.zoom=value;camera.updateProjectionMatrix()}
+ }
  const clampZoom=value=>T.MathUtils.clamp(value,.67,Math.min(1.34,76/radius()))
  let pinch=null,fade=0,destination=null
  const doorPoint=new T.Vector3(),doorCenter=new T.Vector3(0,2.8,10)
+ const lastDoorEye=new T.Vector3()
+ let resized=false
  function positionDoor(){
   // The portico hides the door from above and from either side.
   const front=Math.cos(azimuth)>.9&&elevation>-.17&&elevation<.78
@@ -49,19 +66,21 @@ export function enter(api){
   if(!front)return
   camera.updateMatrixWorld()
   doorPoint.copy(doorCenter).project(camera)
-  const px=innerHeight/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.distanceTo(doorCenter))
+  const px=innerHeight*camera.zoom/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.distanceTo(doorCenter))
   door.style.left=(1+doorPoint.x)*50+'%'
   door.style.top=(1-doorPoint.y)*50+'%'
   door.style.width=Math.max(46,3.65*px)+'px'
   door.style.height=Math.max(46,5.65*px*Math.cos(elevation))+'px'
  }
  function orbitView(){
+  lens(1)
   const distance=clampZoom(zoom)*radius(),r=distance*Math.cos(elevation)
   camera.position.set(r*Math.sin(azimuth),2+distance*Math.sin(elevation),r*Math.cos(azimuth))
   camera.lookAt(0,2,0)
  }
  function setExterior(value){
   orbiting=value
+  lastDoorEye.setScalar(Infinity)
   $('hall').classList.toggle('orbiting',value)
   exterior.hidden=value
   door.hidden=true
@@ -73,7 +92,7 @@ export function enter(api){
   ready=true;leaving=false;returning=null;flight=0
   guide.hidden=false
   $('arrival').hidden=true
-  setExterior(true);orbitControls(0);focus()
+  setExterior(true);orbitControls(0);focus();interact()
  }
  function depart(){
   if(!ready||orbiting)return
@@ -81,6 +100,7 @@ export function enter(api){
   fade=reduced.matches?0:.24
   guide.hidden=stick.hidden=exterior.hidden=true
   azimuth=0;elevation=.22;zoom=1;flight=1
+  wake()
  }
  function faceFront(entering){
   if(!orbiting||!ready)return
@@ -88,6 +108,7 @@ export function enter(api){
   const angle=Math.atan2(Math.sin(azimuth),Math.cos(azimuth))
   const duration=Math.min(1.3,Math.abs(angle)*.45+Math.abs(elevation-.22)+Math.abs(1-zoom))
   returning={from:angle,elevation,zoom,t:0,duration,entering}
+  wake()
   flight=0
   if(entering){
    $('arrival').hidden=reduced.matches
@@ -108,27 +129,35 @@ export function enter(api){
  let view='',selection,query=$('query').value,onlySaved=false,highlight
  const keys=new Set()
  function resize(){
+  if(panel.open){resized=true;return}
+  resized=false;lastDoorEye.setScalar(Infinity)
   camera.aspect=innerWidth/innerHeight
   camera.fov=camera.aspect<.8?76:63
   camera.updateProjectionMatrix()
+  if(orbiting)lens(1)
   renderer.setPixelRatio(Math.min(pixelRatio,Math.sqrt(2400000/(innerWidth*innerHeight))))
   renderer.setSize(innerWidth,innerHeight)
+  wake()
  }
  function stop(){
-  keys.clear();drag=pinch=joystick=hover=highlight=null;dx=dy=0
+  keys.clear();drag=pinch=joystick=hover=highlight=null;dx=dy=hoverGrace=0
   stick.firstElementChild.style.transform=''
  }
  function dispose(){
   exterior.hidden=true;$('hall').classList.remove('orbiting')
-  ac.abort();cancelAnimationFrame(frame);stop()
+  ac.abort();pause();stop()
   panel.close();content.replaceChildren();world.replaceChildren()
   stick.hidden=guide.hidden=true
   model?.dispose();renderer.dispose();renderer.forceContextLoss()
  }
  function focus(){canvas.focus({preventScroll:true})}
- function close(){panel.close();view='';selection=null;focus()}
+ function close(){
+  panel.close();view='';selection=null
+  if(resized)resize()
+  focus();interact()
+ }
  function show(name){
-  stop();view=name;content.replaceChildren()
+  pause();stop();view=name;content.replaceChildren()
   panel.dataset.view=name;$('back').hidden=true
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
@@ -145,11 +174,13 @@ export function enter(api){
  }
  function turn(){camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()}
  function arrive(x=0,z=6.35,a=0){
+  lens(0);interact()
   canvas.style.opacity=''
   ready=true;flight=1;stop();leaving=false;returning=null;setExterior(false)
   $('arrival').hidden=true;stick.hidden=guide.hidden=false
   camera.position.set(x,1.65,z);yaw=a;pitch=z===6.35?.195:0;turn()
   if(!panel.open)focus()
+  wake()
  }
  let savedPage=0,savedCases=[]
  function syncSaved(){
@@ -328,6 +359,7 @@ export function enter(api){
  }
  function refresh(){
   if(phase<2)return
+  wake()
   sections=sectionsFor(books());syncSaved()
   changeRoom(Math.min(page,Math.max(0,Math.ceil(sections.length/bays.length)-1)))
   if(view==='directory')directory()
@@ -346,11 +378,11 @@ export function enter(api){
   if(!ready)return
   if(orbiting){destination=null;faceFront(false)}else arrive()
  })
- function pick(x=innerWidth/2,y=innerHeight/2){
+ function pick(x=innerWidth/2,y=innerHeight/2,held){
   pointer.set(x/innerWidth*2-1,1-y/innerHeight*2)
   ray.setFromCamera(pointer,camera)
   const {origin,direction}=ray.ray
-  const hit=ray.intersectObjects(model.targets.filter(m=>m.visible),false)[0]
+  const hit=model.hitTest(ray,held)
   if(direction.z>0){
    const t=(9.86-origin.z)/direction.z
    if(t>0&&(!hit||t<hit.distance)&&Math.abs(origin.x+t*direction.x)<1.78&&Math.abs(origin.y+t*direction.y-2.8)<2.8)
@@ -358,6 +390,7 @@ export function enter(api){
   }
   if(!hit)return
   const data=hit.object.userData
+  if(data.action==='search')return {title:'Subject index · Search the library',select:()=>search()}
   if(data.action==='book'){
    const {book}=data
    return {book,volume:data.volume||hit.object,title:book.code+' · '+book.title,select:()=>details(book)}
@@ -378,12 +411,19 @@ export function enter(api){
    if(!e.repeat){if(orbiting){if(!door.hidden)door.click();else faceFront(false)}else pick()?.select()}
    return
   }
-  if(e.key==='Escape'){stop();$('mode').focus();return}
+  if(e.key==='Escape'){stop();$('mode').querySelector(':checked').focus();return}
   keys.add(e.code)
+  wake()
   if(e.code.startsWith('Arrow'))e.preventDefault()
  })
  on(window,'keyup',e=>keys.delete(e.code))
  on(window,'blur',stop);on(canvas,'blur',stop)
+ on(reduced,'change',wake)
+ for(const name of ['pointermove','pointerdown','pointerup','pointerleave','pointercancel','lostpointercapture','wheel']){
+  on(world,name,interact)
+  on(stick,name,interact)
+ }
+ on(canvas,'pointerleave',wake)
  on(world,'pointerdown',e=>{
   if(e.target===door)e.preventDefault() // Keep focus while the canvas captures this drag.
   if(ready&&orbiting&&drag&&!pinch&&e.pointerType==='touch'){
@@ -441,13 +481,17 @@ export function enter(api){
   e.preventDefault()
   zoom=clampZoom(zoom*Math.exp(e.deltaY*.001))
  },{passive:false})
+ const coarse=matchMedia('(pointer: coarse)')
  function orbitControls(dt){
   azimuth+=dt*(pressed('ArrowRight','KeyD')-pressed('ArrowLeft','KeyA'))
   elevation=T.MathUtils.clamp(elevation+dt*(pressed('ArrowUp','KeyW')-pressed('ArrowDown','KeyS')),-.42,1.12)
   zoom=clampZoom(zoom+dt*(pressed('Minus')-pressed('Equal')))
-  orbitView();positionDoor()
+  orbitView()
+  if(!lastDoorEye.equals(camera.position)){
+   lastDoorEye.copy(camera.position);positionDoor()
+  }
   canvas.style.cursor=drag?'grabbing':'grab'
-  const touch=matchMedia('(pointer: coarse)').matches
+  const touch=coarse.matches
   const action=door.hidden?'Face the doors to enter':(touch?'Tap':'Click')+' the doors to enter'
   const text=action+' · '+(destination?destination.label:touch?'Drag to orbit · Pinch to zoom':'Drag to orbit · Scroll to zoom')
   if(guide.textContent!==text)guide.textContent=text
@@ -463,10 +507,15 @@ export function enter(api){
   if(valid(nx,p.z))p.x=nx
   if(valid(p.x,nz))p.z=nz
   turn()
-  const hit=hover&&!drag&&pick(...hover),aim=pick()
-  highlight=hit?.volume
+  const hit=hover&&!drag&&pick(...hover,highlight??null),aim=!hover&&pick()
+  // Bridge a short gap when crossing from a spine to its extended cover.
+  // A different target, a drag or leaving the canvas always takes effect now.
+  if(hit?.volume)hoverGrace=.115
+  else hoverGrace=Math.max(0,hoverGrace-dt)
+  if(hit||!hover||drag||!hoverGrace||reduced.matches)highlight=hit?.volume
   canvas.style.cursor=drag?'grabbing':hit?'pointer':'grab'
-  const text=hit?.title||(!hover&&aim?.book&&aim.title)|| (stick.offsetWidth?'Drag to look · Tap a book':'WASD to walk · Drag to look · Hover a spine')
+  if(highlight&&!hit)return
+  const text=hit?.title||(!hover&&aim?.book&&aim.title)|| (coarse.matches?'Drag to look · Tap a book':'WASD to walk · Drag to look · Hover a spine')
   if(guide.textContent!==text)guide.textContent=text
  }
  function fly(){
@@ -474,6 +523,7 @@ export function enter(api){
   const distance=radius()*Math.cos(.22)
   const z=6.35+(distance-6.35)*(1-t)**1.5
   const u=T.MathUtils.smoothstep(z,14,distance)
+  lens(u)
   camera.position.set(0,1.65+u*(.35+radius()*Math.sin(.22)),z)
   camera.lookAt(0,1.65+u*.35+1.185*(1-T.MathUtils.smoothstep(z,6.35,13)),Math.min(z-6,10)*(1-u))
  }
@@ -481,10 +531,15 @@ export function enter(api){
   $('progress').value=n;$('stage').textContent=label
  }
  function draw(now){
-  if(ac.signal.aborted||document.hidden)return
+  frame=0
+  if(ac.signal.aborted||document.hidden||panel.open)return
   try{
+   if(!ready||keys.size||joystick!=null||drag)activeUntil=now+4000
+   const idle=now>activeUntil&&!reduced.matches
+   if(idle&&last&&now-last<31){wake();return}
    const delta=last?(now-last)/1000:0,dt=Math.min(delta,.08);last=now
    if(!reduced.matches)time+=dt
+   const before=phase
    if(phase===0){
     fly();phase=1;progress(1,'Raising the reading hall…')
    }else if(phase===1){
@@ -497,9 +552,11 @@ export function enter(api){
      if(ac.signal.aborted)return
      progress(4,'Preparing light and reflections…')
      phase=2.5
+     wake()
     }).catch(api.fail)
    }else if(phase===2.5){
     // Compile on the owned frame. No shader polling can outlive disposal.
+    model.prepare()
     renderer.compile(scene,camera)
     phase=3;progress(5,'Reading hall ready')
    }else if(phase===3){
@@ -531,9 +588,27 @@ export function enter(api){
      else fly()
     }else if(orbiting)orbitControls(dt)
     else walk(dt)
-    if(delta>.05&&++slow>=12&&pixelRatio>.75){
-     effects=false;pixelRatio=Math.max(.75,pixelRatio*.8);resize();slow=0
-    }else if(delta<.035)slow=Math.max(0,slow-1)
+    // Ignore loading stalls and intentional idle pacing. Require several
+    // seconds of headroom before restoring a quality level.
+    if(!idle&&delta>0&&delta<.25){
+     slow=delta>.043?slow+1:Math.max(0,slow-1)
+     fast=delta<.021?fast+1:Math.max(0,fast-4)
+     if(slow>=12){
+      if(pixelRatio>.76){pixelRatio=Math.max(.75,pixelRatio*.8);resize()}
+      else effects=false
+      slow=fast=0
+     }else if(fast>=240){
+      if(!effects)effects=true
+      else if(pixelRatio<nativeRatio){pixelRatio=Math.min(nativeRatio,pixelRatio*1.15);resize()}
+      fast=0
+     }
+    }
+   }
+   if(phase===2||phase===1.5&&before===phase){
+    // The loading overlay already has a rendered backdrop.
+    last=0
+    if(phase===1.5)wake()
+    return
    }
    if($('home').disabled===ready){
     for(const button of $('hud').querySelectorAll('button'))button.disabled=!ready
@@ -542,15 +617,15 @@ export function enter(api){
    if(ready&&!orbiting)model.nearby(camera,artURL)
    model.reflect(renderer,camera,effects&&!orbiting&&camera.position.z<9,time)
    renderer.render(scene,camera)
-   frame=requestAnimationFrame(draw)
+   if(!ready||!reduced.matches||keys.size||joystick!=null)wake()
+   else last=0
   }catch(error){api.fail(error)}
  }
  on(window,'resize',resize)
  on(document,'visibilitychange',()=>{
-  cancelAnimationFrame(frame);last=0;stop()
-  if(!document.hidden)frame=requestAnimationFrame(draw)
+  pause();stop();wake()
  })
- try{resize();model=architecture(scene,renderer);frame=requestAnimationFrame(draw)}
+ try{resize();model=architecture(scene,renderer,wake)}
  catch(error){dispose();throw error}
  return {dispose,refresh,selected:()=>selection}
 }

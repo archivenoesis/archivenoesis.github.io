@@ -15,7 +15,13 @@
 <header><div class="wrap bar">
 <a class="brand" href="./"><svg viewBox="0 0 48 44" aria-hidden="true" width="43" height="40" fill="currentColor"><path d="M2 12v25q11-1 21 5Q17 35 6 34V13zm44 0v25q-11-1-21 5 6-7 17-8V13zM9 8v23q9 2 14 8V17Q16 10 9 8zm30 0v23q-9 2-14 8V17q7-7 14-9zM24 0q1 7 7 7-6 1-7 7-1-6-7-7 6 0 7-7"/></svg>ArchiveNoesis</a>
 <nav><button id="all" aria-pressed="true"><i data-icon="library"></i>Library</button><button id="saved" aria-pressed="false"><i data-icon="mark"></i>Saved<span id="total"></span></button></nav>
-<div class="options"><select id="mode" aria-label="Library mode"><option value="light" selected>Light</option><option value="full">Full</option></select><a class="github" href="https://github.com/archivenoesis" aria-label="ArchiveNoesis on GitHub" target="_blank" rel="noopener"><i data-icon="git"></i><span>GitHub</span></a></div>
+<div class="options">
+ <div id="mode" role="radiogroup" aria-label="Library mode">
+  <label title="Browse the illustrated catalog"><input type="radio" name="mode" value="light" checked><span><i data-icon="book"></i>Lite</span></label>
+  <label title="Explore the floating library"><input type="radio" name="mode" value="full"><span><i data-icon="orbit"></i>Full</span></label>
+ </div>
+ <a class="github" href="https://github.com/archivenoesis" aria-label="ArchiveNoesis on GitHub" target="_blank" rel="noopener"><i data-icon="git"></i><span>GitHub</span></a>
+</div>
 </div></header>
 <section id="hall" hidden aria-label="Reading hall">
  <div id="world"></div>
@@ -36,7 +42,7 @@
  </dialog>
 </section>
 <main class="wrap">
-<p id="failure" role="alert" hidden>The reading hall is unavailable. You’re in Light mode.</p>
+<p id="failure" role="alert" hidden>The reading hall is unavailable. You’re in Lite mode.</p>
 <section class="hero">
 <div class="intro">
 <div class="label"><b>✦</b> DIGITAL STUDY LIBRARY</div>
