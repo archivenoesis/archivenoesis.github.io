@@ -34,7 +34,9 @@ async function read(req,env,kind){
  return null
 }
 async function github(env,path,body,optional=false){
- const r=await fetch(api+repo+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+env.GITHUB_WRITE_TOKEN,Accept:'application/vnd.github+json','User-Agent':'ArchiveNoesis','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,redirect:'error'})
+ // workerd supports manual redirects. Reject non-2xx responses below so
+ // the repository token is never forwarded to a redirect destination.
+ const r=await fetch(api+repo+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+env.GITHUB_WRITE_TOKEN,Accept:'application/vnd.github+json','User-Agent':'ArchiveNoesis','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,redirect:'manual'})
  if(r.status===409||r.status===422)fail(409,'Save conflict. Reload the dashboard before editing again.')
  if(optional&&r.status===404)return null
  if(!r.ok)fail(502,'GitHub returned '+r.status+'. Check main, dist/library.json and the repository token permissions.')
@@ -79,7 +81,11 @@ async function catalog(env,ref='main'){
 async function route(req,env){
  const u=new URL(req.url),p=u.pathname,origin=u.origin,method=req.method
  if(!p.startsWith('/api/')&&!p.startsWith('/auth/')){
-  if(p==='/library.json')return fetch('https://archivenoesis.github.io/library.json',{redirect:'error'})
+  if(p==='/library.json'){
+   const catalogResponse=await fetch('https://archivenoesis.github.io/library.json',{redirect:'manual'})
+   if(!catalogResponse.ok)fail(502,'Published catalog unavailable.')
+   return catalogResponse
+  }
   const r=await env.ASSETS.fetch(req)
   const out=new Response(r.body,r)
   out.headers.set('X-Frame-Options','DENY')

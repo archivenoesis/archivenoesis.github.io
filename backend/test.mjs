@@ -4,13 +4,19 @@ const env={OWNER_ID:'367373196',GITHUB_CLIENT_ID:'test',GITHUB_CLIENT_SECRET:'te
 const origin='https://demo.example.org'
 const run=(url,cookie='',body,csrf='',site=origin)=>worker.fetch(new Request(origin+url,{headers:{Cookie:cookie,Origin:site,'X-CSRF':csrf},method:body?'POST':'GET',body:body?JSON.stringify(body):undefined}),env)
 const ck=r=>r.headers.getSetCookie().at(-1).split(';')[0]
-let id=1,writes=0,verify
+let id=1,writes=0,verify,redirected=false
 globalThis.fetch=async(url,init)=>{
+ if(url==='https://archivenoesis.github.io/library.json'){
+  assert.equal(init.redirect,'manual')
+  return redirected?Response.redirect('https://example.org/'):Response.json({entries:[]})
+ }
  if(url.endsWith('/access_token')){
   verify=JSON.parse(init.body).code_verifier;return Response.json({access_token:'demo'})
  }
  if(url.endsWith('/user'))return Response.json({id})
  assert.equal(init.headers.Authorization,'Bearer test-only')
+ assert.equal(init.redirect,'manual')
+ if(redirected)return Response.redirect('https://example.org/')
  assert(url.includes('/repos/archivenoesis/archivenoesis.github.io/'))
  if(url.includes('/commits?')){
   const path=new URL(url).searchParams.get('path')
@@ -46,6 +52,11 @@ const result=await run(callback,ck(login))
 assert.equal(Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verify))).toString('base64url'),q.get('code_challenge'))
 const cookie=ck(result),session=await (await run('/api/session',cookie)).json()
 assert(session.owner)
+assert.equal((await run('/library.json')).status,200)
+redirected=true
+assert.equal((await run('/library.json')).status,502)
+assert.equal((await run('/api/catalog',cookie)).status,502)
+redirected=false
 assert.equal((await run('/api/catalog',cookie+'x')).status,401)
 const before=await (await run('/api/catalog',cookie)).json()
 const body={...before,entries:[{id:'repo:phy081',description:'Optics ✦',hidden:true}]}
