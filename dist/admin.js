@@ -76,7 +76,7 @@ $('reset').onclick=()=>{
  if(!confirm(current.source?'Remove all overrides for this subject from the draft?':'Remove this link from the draft?'))return
  entries=entries.filter(e=>e.id!==current.id);pending=true
  select(subjects().find(e=>e.id===current.id)||subjects()[0],true)
- notice('Draft updated. Publish to make it visible.')
+ notice(demo?'Draft updated. Save locally to preview it.':'Draft updated. Publish changes to update the library.')
 }
 function coverList(){
  const q=slug($('searchArt').value)
@@ -146,7 +146,11 @@ $('publish').onclick=async()=>{
    history.unshift({date:new Date().toISOString(),entries:get('owner-demo',[])})
    localStorage.setItem('noesis.demo-history',JSON.stringify(history.slice(0,10)))
    localStorage.setItem('noesis.owner-demo',JSON.stringify(entries))
-  }else sha=(await api('catalog',{entries,sha})).sha
+  }else{
+   const result=await api('catalog',{entries,sha})
+   if(!result.sha)throw Error('Could not verify the GitHub commit. Check History before retrying.')
+   sha=result.sha
+  }
   pending=false
   notice(demo?'Saved on this device. Open View library to preview.':'Committed to GitHub. Allow time for GitHub Pages to rebuild.')
  }catch(e){error(e)}finally{lock(false)}
@@ -191,32 +195,57 @@ async function start(local){
   entries=get('owner-demo',[])
   $('who').textContent='LOCAL DEMO';$('publish').textContent='Save locally';$('uploadLabel').hidden=true
   $('site').href='index.html#local-preview'
+  if(safeLink(ownerURL)){
+   $('live').href=new URL('/admin.html',ownerURL).href
+   $('live').hidden=false
+  }
  }else{
   const data=await api('catalog');entries=data.entries;sha=data.sha
+  if(!Array.isArray(entries)||!sha||!csrf)throw Error('The owner session or GitHub catalog is incomplete. Retry owner access.')
+  $('who').textContent='LIVE CATALOG · GITHUB'
   $('logout').hidden=false;$('site').href='https://archivenoesis.github.io/'
  }
  try{rows=await discover()}catch{rows=get('catalog.v2',null)?.data?baseRows(get('catalog.v2').data):defaults;warning=' GitHub discovery unavailable. Showing cached or built-in courses.'}
  $('gate').hidden=true;$('studio').hidden=false
- notice((demo?'Local demo only. Edits stay in this browser. Cover uploads require owner login.':'Signed in as archivenoesis. Apply edits to the draft, then publish.')+warning)
+ notice((demo?'Local demo only. Edits stay in this browser. Cover uploads require owner login.':'Signed in as archivenoesis. Apply to draft, then choose Publish changes to commit to GitHub. Local demo edits stay separate.')+warning)
  select(subjects()[0],true)
 }
 async function init(){
- $('try').hidden=false
- $('try').onclick=()=>{location.hash='demo';location.reload()}
- if(location.hash==='#demo')return start(true)
- let status
- try{status=await api('session')}catch{}
+ const worker=safeLink(ownerURL)?new URL('/admin.html',ownerURL):null
+ const onWorker=worker?.origin===location.origin
+ const onPages=location.hostname==='archivenoesis.github.io'
+ // Pages cannot read the Worker's session cookie. Navigate to its origin
+ // without forwarding a stale demo fragment or any query parameters.
+ if(onPages&&worker&&!onWorker){
+  location.replace(worker.href)
+  return
+ }
+ if(!onWorker&&!onPages&&location.hash==='#demo')return start(true)
+ if(worker&&!onWorker){
+  $('login').href=worker.href;$('login').hidden=false;$('login').textContent='Open owner sign-in'
+  $('gateText').textContent='Open the live dashboard to sign in and publish edits to GitHub.'
+  offerDemo()
+  return
+ }
+ if(location.hash==='#demo')history.replaceState(null,'',location.pathname+location.search)
+ const status=await api('session')
  if(status?.owner){
   csrf=status.csrf
-  try{return await start(false)}catch(e){$('gateText').textContent=e.message;return}
+  return start(false)
  }
  if(status?.ready){
   const problem=new URLSearchParams(location.search).get('error')
   $('gateText').textContent=({owner:'Only archivenoesis may edit this library.',state:'Login expired or cancelled. Try again.',oauth:'Check your GitHub OAuth app credentials and callback address.'})[problem]||'Sign in as archivenoesis to publish changes.'
   $('login').hidden=false
- }else if(ownerURL&&safeLink(ownerURL)&&new URL(ownerURL).origin!==location.origin){
-  $('login').href=new URL('/admin.html',ownerURL).href;$('login').hidden=false;$('login').textContent='Open owner sign-in'
-  $('gateText').textContent='Publish edits from the secure owner site.'
- }else $('gateText').textContent='GitHub publishing requires the Cloudflare Worker. Open its /admin.html page after setup, or try the editor here without changing the public site.'
+ }else throw Error('Owner publishing is unavailable. Check the Cloudflare Worker configuration.')
 }
-init().catch(e=>{$('gateText').textContent=e.message})
+function offerDemo(){
+ $('try').hidden=false
+ $('try').onclick=()=>{location.hash='demo';location.reload()}
+}
+init().catch(e=>{
+ $('gateText').textContent=e.message
+ $('retry').hidden=false
+ $('retry').onclick=()=>location.reload()
+ if(!safeLink(ownerURL)&&location.hostname!=='archivenoesis.github.io')offerDemo()
+})

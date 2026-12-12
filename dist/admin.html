@@ -1,13 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner dashboard | ArchiveNoesis</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="admin.css"></head>
 <body>
-<header><div class="wrap bar"><a href="index.html" class="brand">✦ ArchiveNoesis</a><div class="options"><a id="site" href="index.html" target="_blank" rel="noopener">View library</a><button hidden id="logout">Sign out</button></div></div></header>
+<header><div class="wrap bar"><a href="index.html" class="brand">✦ ArchiveNoesis</a><div class="options"><a hidden id="live" target="_blank" rel="noopener">Open live dashboard</a><a id="site" href="index.html" target="_blank" rel="noopener">View library</a><button hidden id="logout">Sign out</button></div></div></header>
 <main class="wrap">
 <section id="gate">
 <div class="label">OWNER ACCESS</div><h1>Manage the <em>archive</em></h1>
 <p id="gateText">Checking GitHub sign-in…</p>
 <a id="login" hidden class="primary" href="/auth/login">Sign in with GitHub</a>
-<button id="try" hidden>Try the dashboard locally</button>
+<button id="try" hidden>Open local demo</button>
+<button id="retry" hidden>Retry owner access</button>
 </section>
 <section hidden id="studio">
 <div class="heading"><div><div class="label" id="who">OWNER DASHBOARD</div><h1>Study <em>catalog</em></h1></div>

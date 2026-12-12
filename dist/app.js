@@ -149,7 +149,7 @@ if(ownerURL&&safeLink(ownerURL))$('owner').href=new URL('/admin.html',ownerURL).
 if(demo){
  catalog=get('owner-demo',[])
  $('notice').textContent='Local preview • Changes on this device only'
- $('owner').href='admin.html#demo'
+ if(!safeLink(ownerURL))$('owner').href='admin.html#demo'
 }
 if(!demo&&location.protocol!=='file:'){
  $("collection").hidden=true
