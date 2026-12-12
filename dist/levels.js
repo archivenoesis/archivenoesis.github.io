@@ -1,6 +1,6 @@
 // Metres, relative to the entrance. Construction, collision and shelf jumps
 // use the same floor heights, stair openings and centre lines.
-export const rise=3.96,levels=4,perFloor=8,eye=1.65
+export const rise=3.96,levels=4,eye=1.65
 export const inner=4.2,outer=6.5,back=-22.5,front=9.2,wall=16.6
 export const rows=[4.2,-2.6,-9.4,-16.2],stack=10.32
 export const columns=[4.55,-3,-11.7,-20.42]
@@ -25,10 +25,18 @@ const flights=Array.from({length:levels-1},(_,i)=>{
  return {start,end:start-run,base:i*rise}
 })
 const bridge=flights.at(-1).end
-export const bays=Array.from({length:levels*perFloor},(_,i)=>{
- const s=i%2?1:-1
- return [s*stack,rows[Math.floor(i%perFloor/2)],-s*Math.PI/2,Math.floor(i/perFloor)*rise]
-})
+export const orrery={z:-4.55,height:4.21,scale:1.19}
+// On the ground floor a full case stands beneath the centre of each
+// upper flight. Keep the landing routes at both ends of each bay clear.
+const pairs=(x,z,y,underStairs=false)=>[-1,1].map(s=>[s*x,z,-s*Math.PI/2,y,underStairs])
+export const floors=Array.from({length:levels},(_,i)=>rows.flatMap(z=>pairs(stack,z,i*rise)))
+for(const {start,end} of flights.slice(1))floors[0].push(...pairs((inner+outer)/2,(start+end)/2,0,true))
+export const bays=floors.flat()
+export const floorStart=floors.map(f=>bays.indexOf(f[0])).concat(bays.length)
+export function caseFace(bay,side=0){
+ const [x,z,a,y]=bay
+ return {x,z,angle:a+side*Math.PI,y,distance:bay===savedBay?3.36:side?3.42:3.52}
+}
 export const savedBay=[-4.18,8.58,Math.PI,0]
 export const levelAt=y=>Math.max(0,Math.min(levels-1,Math.round((y-eye)/rise)))
 export const landing=f=>f?[5.35,flights[f-1].end-1.15,f===levels-1?-2.42:-Math.PI/2,f*rise]:[0,6.35,0,0]
@@ -40,10 +48,10 @@ export function walkHeight(x,z,y){
  if(a>wall-.69||z<back+.66||z>8.35)return
  if(a<inner+.26&&f&&z>bridge-.26)return
  if(!f){
-  if(Math.hypot(x,z+3)<1.82||a<2.3&&z<-20.58)return
+  if(Math.hypot(x,z-orrery.z)<1.82||a<2.3&&z<-20.58)return
   if(z>7.73&&a>1.53&&a<6.5)return
  }
- if(Math.abs(a-stack)<.83&&rows.some(r=>Math.abs(r-z)<2.3))return
+ for(const [cx,cz] of floors[f])if(Math.abs(x-cx)<.83&&Math.abs(z-cz)<2.3)return
  if(a>13.79&&desks.some(r=>Math.abs(r-z)<1.55))return
  if(Math.abs(a-inner)<.55&&columns.some(r=>Math.abs(r-z)<.55))return
  if(a>inner-.24&&a<outer+.24){
@@ -58,7 +66,7 @@ export function walkHeight(x,z,y){
  if(Math.abs(eye+base-y)<.29)return eye+base
 }
 
-export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle}){
+export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang}){
  const ink=0x162239,brass=0xb58147,stone=0xac9781,lit=0xffe6ab
  const centre=(front+back)/2,length=front-back,mid=(inner+outer)/2
  box(ink,0,8,back-.18,wall*2,16.1,.36)
@@ -135,8 +143,11 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
  for(let f=1;f<levels;f++){
   deck(0,(back+bridge)/2,inner*2,bridge-back,f*rise)
   rail(-inner,bridge,f*rise,inner*2,0)
+  if(f!==2)for(const s of [-1,1])hang(s*3.07,f*rise+.94,bridge,0)
  }
  for(const s of [-1,1]){
+  // Leave the ground-floor books and the view through the central window clear.
+  for(const [floor,z] of [[2,1.05],[3,-6.6]])hang(s*inner,floor*rise+.94,z,-s*Math.PI/2)
   box(ink,s*(wall+.13),8,centre,.26,16.1,length+.24)
   box(wood,s*(wall+1.81)/2,3,front+.14,wall-1.81,6,.28)
   box(ink,s*11.83,16.05,centre,9.62,.25,length)
@@ -225,6 +236,7 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
    for(const dx of [-.45,.45])cyl(gold,s*mid+dx,y+3.8,entry-.03,.023,.47,.023)
    if(f===levels-1)continue
    const {start}=flights[f],dz=run/steps,dy=rise/steps
+   if(f)hang(s*inner,y+rise*.67+.94,start-run*.67,-s*Math.PI/2,rise/run)
    for(let j=0;j<steps;j++){
     const h=dy*(j+1),z=start-(j+.5)*dz
     obstacle(s*mid,y,z,outer-inner,h,dz)

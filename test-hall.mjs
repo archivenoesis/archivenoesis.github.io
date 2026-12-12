@@ -126,8 +126,10 @@ async function checkWindows(page){
 }
 async function routes(page){
  const checks=await page.evaluate(async()=>{
-  const {eye,rise,bays,levelAt,landing,walkHeight}=await import('./levels.js')
+  const {eye,rise,bays,floorStart,caseFace,levelAt,landing,walkHeight,orrery}=await import('./levels.js')
   const errors=[]
+  if(floorStart.join()!=='0,12,20,28,36')errors.push('case counts')
+  if(walkHeight(0,orrery.z,eye)||walkHeight(0,orrery.z+2,eye)!==eye)errors.push('directory clearance')
   for(const s of [-1,1]){
    for(const stride of [.04,.26]){
     let y=eye,z=6.35
@@ -142,6 +144,14 @@ async function routes(page){
     if(seen.size!==4||y!==eye)errors.push('round trip')
    }
    if(walkHeight(s*6.61,2,eye)||walkHeight(s*5,1,eye+rise))errors.push('stair guard')
+   // The upper flights each shelter a ground-floor stack. Leave the
+   // cross-aisles between the columns and the ends of the cases open.
+   for(const z of [-7.35,-16.05]){
+    if(!bays.some(([x,cz,,y])=>!y&&Math.abs(x-s*5.35)<.01&&Math.abs(cz-z)<.01))errors.push('upper flight')
+    for(const dz of [-2.8,2.8])for(let i=34;i<=82;i++){
+     if(walkHeight(s*i/10,z+dz,eye)!==eye)errors.push('cross-aisle')
+    }
+   }
   }
   for(let i=0;i<4;i++){
    const [x,z,,h]=landing(i)
@@ -149,17 +159,23 @@ async function routes(page){
    if(i&&walkHeight(0,0,h+eye))errors.push('atrium')
    for(let j=-70;j<=70;j++)if(!walkHeight(j/10,i?-20.99:-19.7,h+eye))errors.push('bridge')
   }
-  for(const [x,z,a,h] of bays){
+  for(const bay of bays){
+   const [x,z,,h]=bay
    if(walkHeight(x,z,h+eye))errors.push('case')
-   for(const offset of [-1.7,0,1.7])for(const d of [3.52,-3.42]){
-    if(walkHeight(x+d*Math.sin(a),z+offset,h+eye)!==h+eye)errors.push('aisle')
+   for(const side of [0,1]){
+    const {x,z,angle,distance}=caseFace(bay,side)
+    for(const offset of [-1.72,0,1.72]){
+     if(walkHeight(x+distance*Math.sin(angle),z+offset,h+eye)!==h+eye)errors.push('aisle')
+    }
    }
   }
   return [...new Set(errors)]
  })
  assert.deepEqual(checks,[])
  await page.click('#floor-jump')
- assert.equal(await page.locator('.pair .vacant').count(),5)
+ assert.equal(await page.locator('.pair .vacant').count(),9)
+ assert.equal(await page.locator('.pair .location').count(),4)
+ assert.equal(await page.locator('.map-key.stair').count(),4)
  await page.click('.floor-nav button:has-text("Floor 2")')
  await page.click('.visit')
  await page.waitForSelector('#floor-jump:has-text("Floor 2")')
@@ -170,7 +186,7 @@ async function routes(page){
   await page.keyboard.up(key)
  }
  await page.click('#home')
- console.log('Stair travel, landings, balcony guards, rear bridges and all 64 approaches passed')
+ console.log('Stair travel, landings, balcony guards, rear bridges and all 72 approaches passed')
 }
 // Sample the 1100 x 700 desktop view. Broad averages tolerate moving
 // pages and stars. In the hall, look straight up from the entrance.
@@ -193,9 +209,10 @@ async function lighting(p,view='exterior'){
   }
   // At maximum pitch from the arrival point, the sun sits under the dome lantern.
   if(view==='dome')return {sun:mean(539,284,22,22),glass:mean(408,270,64,62)}
+  if(view==='reading')return mean(530,330,40,40)
   if(view==='hall'){
    const label=brightness(500,497,99,16).sort()
-   return {side:mean(319,448,12,30),gallery:mean(530,272,40,12),
+   return {gallery:mean(530,228,40,12),
     contrast:label[Math.floor(label.length*.95)]-label[Math.floor(label.length*.2)]}
   }
   return {facade:mean(460,147,180,254),sky:(mean(0,90,385,184)+mean(715,90,385,184))/2}
@@ -292,9 +309,18 @@ try{
  await p.waitForSelector('#outside')
  assert.equal(await p.innerText('#outside'),'Go outside')
  const nightHall=await lighting(p,'hall')
+ // The new cases hide the ground-floor glass from the entrance.
+ // From 02B turn toward the nearest reading window above the table.
+ await p.click('#directory')
+ await p.locator('.reverse').nth(1).click()
+ await look(454,-50)
+ nightHall.side=await lighting(p,'reading')
  await p.clock.setFixedTime(new Date(2026,11,12,12))
  await p.evaluate(async()=>{for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)})
+ const side=await lighting(p,'reading')
+ await p.click('#home')
  const dayHall=await lighting(p,'hall')
+ dayHall.side=side
  for(const key of ['side','gallery']){
   assert(dayHall[key]>nightHall[key]*1.16,'Daylight should brighten '+key)
  }
@@ -312,6 +338,15 @@ try{
  await checkBindings(p)
  await checkWindows(p)
  await p.click('#home')
+ // The floating instrument and the plaque both open the directory. The
+ // open air between them must not behave like a solid pick target.
+ await p.mouse.click(550,445)
+ assert(!await p.isVisible('#panel[open]'))
+ for(const y of [330,498]){
+  await p.mouse.click(550,y)
+  await p.waitForSelector('#panel[open][data-view=directory]',{timeout:4000})
+  await p.keyboard.press('Escape')
+ }
  await routes(p)
  // The single-book approach looks along the exposed right side of CSC 155.
  await p.click('#directory')
@@ -342,8 +377,13 @@ try{
   assert.equal(await p.textContent('#contents h2'),title)
   await p.keyboard.press('Escape')
  }
- // Turn from the Physics bay to the open index below the stained glass.
+ // The new case blocks the former sightline from Physics to the desk.
  await look(384,5)
+ await p.keyboard.press('Enter')
+ assert(!await p.isVisible('#panel[open]'))
+ await p.click('#directory')
+ await p.locator('.map-key.stair').nth(2).click()
+ await look(381,17)
  await p.keyboard.press('Enter')
  await p.waitForSelector('#contents input[type=search]',{timeout:3000})
  assert.equal(await p.textContent('#contents h2'),'Find a subject')
@@ -419,8 +459,8 @@ try{
  await large.click('#doors');await large.waitForSelector('#outside')
  await large.click('#directory')
  assert.equal(await large.locator('#contents h3').count(),1)
- assert.equal(await large.locator('#contents .shelf').count(),10)
- assert.equal(await large.locator('#contents .map-key').count(),9)
+ assert.equal(await large.locator('#contents .shelf').count(),14)
+ assert.equal(await large.locator('#contents .map-key').count(),13)
  await large.click('#contents button:has-text("Saved · 2")')
  await large.keyboard.press('Enter')
  await large.waitForSelector('#contents img')
@@ -452,8 +492,35 @@ try{
  assert.match(await large.textContent('#contents h2'),/^Orbit 199 /)
  await large.close()
  console.log('200 repositories, paired A/B cases, Saved pages and final book passed')
+ // Eight single disciplines occupy the freestanding pairs. The next
+ // 216 volumes fill the four freestanding cases below the upper flights.
+ const lead=Array.from({length:8},(_,i)=>({name:'Archive'+i,topics:['field-archive-'+i],has_pages:true}))
+ const stairItems=items.slice(0,216).map((book,i)=>({...book,code:'STEP'+String(i).padStart(3,'0')}))
+ const {page:stairs}=await tab({reducedMotion:'reduce'},stairItems,[...lead,...repos.slice(0,216)])
+ await stairs.click('#mode input[value=full]')
+ await stairs.waitForSelector('#doors')
+ await stairs.click('#doors')
+ await stairs.waitForSelector('#outside')
+ await stairs.click('#directory')
+ assert.equal(await stairs.locator('.pair:has(.location) .reverse.filled').count(),4)
+ await stairs.locator('.map-key.stair').first().click()
+ await stairs.waitForSelector('#floor-jump:has-text("Floor 1")')
+ for(let side=0;side<8;side++){
+  for(const slot of [0,17,26]){
+   const id=27*side+slot
+   await stairs.click('#find')
+   await stairs.fill('#contents input',stairItems[id].code)
+   await stairs.click('#matches button:has-text("Go to shelf")')
+   await stairs.keyboard.press('Enter')
+   await stairs.waitForSelector('#contents .folio',{timeout:4000})
+   assert.ok((await stairs.textContent('#contents h2')).startsWith('Orbit '+id+' '),'stair volume '+id)
+   await stairs.keyboard.press('Escape')
+  }
+ }
+ await stairs.close()
+ console.log('All eight stair faces, 216 books and first, middle and last picks passed')
  repos.push(...['CSC155','Phy071.1','Phy081','Phy124','UTS'].map(name=>({name,topics:[],has_pages:true})))
- for(let i=0;i<32;i++){
+ for(let i=0;i<38;i++){
   repos.push({name:'Zenith'+i,topics:['field-zenith-'+i],has_pages:true})
   items.push({id:'repo:zenith'+i,title:'Zenith volume '+i,code:'ZEN '+i,art:'library'})
  }
@@ -491,13 +558,18 @@ try{
  await m.waitForSelector('#stick')
  await m.tap('#home')
  await m.tap('#directory')
- assert.equal(await m.locator('#contents .shelf').count(),10)
+ assert.equal(await m.locator('#contents .shelf').count(),14)
  assert.equal(await m.locator('#contents .floor-guide').count(),1)
  assert(await m.locator('#panelTitle').evaluate(el=>el.offsetHeight<45))
  await m.tap('.floor-guide summary')
  assert(await m.locator('.map-key').first().isVisible())
  assert(await m.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth))
- await m.tap('.floor-guide summary')
+ await m.locator('.map-key.stair').first().tap()
+ await m.touchscreen.tap(195,422)
+ await m.waitForSelector('#contents .folio')
+ assert.equal(await m.textContent('#contents h2'),'Operating Systems')
+ await m.tap('#dismiss')
+ await m.tap('#floor-jump')
  assert.equal(await m.locator('#contents button:has-text("Independent resource")').count(),1)
  await m.tap('.floor-nav button:has-text("Floor 4")')
  assert.equal(await m.locator('.pair .shelf').count(),8)
@@ -508,7 +580,7 @@ try{
  await m.tap('.floor-nav button:has-text("Floor 2")')
  await m.tap('.pair .shelf')
  await m.waitForSelector('#floor-jump:has-text("Floor 2")')
- for(const [id,floor] of [[16,4],[31,2]]){
+ for(const [id,floor] of [[17,4],[37,2]]){
   await m.tap('#find')
   await m.fill('#contents input','ZEN '+id)
   await m.tap('#matches button:has-text("Go to shelf")')

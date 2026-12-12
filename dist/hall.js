@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js'
 import {architecture,caseSize,shelfLayout,bindingFor,drawFloorGuide} from './architecture.js'
-import {bays,savedBay,levels,perFloor,landing,eye,levelAt,walkHeight} from './levels.js'
+import {bays,savedBay,levels,floorStart,caseFace,landing,eye,levelAt,walkHeight} from './levels.js'
 import {skyClock} from './daylight.js'
 
 const alphabet=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
@@ -17,8 +17,9 @@ function sectionsFor(books){
  }
  const sections=[],capacity=caseSize*2
  function pair(label,items){
-  sections.push({label,books:items,number:sections.length+1,
-   sides:[bookcase(items.slice(0,caseSize)),bookcase(items.slice(caseSize))]})
+  const bay=bays[sections.length%bays.length]
+  sections.push({label,books:items,number:sections.length+1,stair:!!bay[4],
+   sides:[0,1].map(i=>bookcase(items.slice(i*caseSize,(i+1)*caseSize)))})
  }
  for(const field of [...fields.keys()].sort(alphabet.compare)){
   const items=fields.get(field).sort(byTitle)
@@ -249,10 +250,9 @@ export function enter(api){
   }
   if(section.saved){savedPage=i;changeRoom(page)}
   else if(page!==Math.floor(i/bays.length))changeRoom(Math.floor(i/bays.length))
-  const [x,z,angle,height]=section.saved?savedBay:bays[i%bays.length]
   if(book&&!section.saved)side=Number(section.books.indexOf(book)>=caseSize)
   const face=section.saved?section:section.sides[side]
-  const a=angle+side*Math.PI,distance=section.saved?3.36:side?3.42:3.52
+  const {x,z,angle:a,y:height,distance}=caseFace(section.saved?savedBay:bays[i%bays.length],side)
   close()
   const index=book?face.books.indexOf(book):face.books.length===1?0:-1
   const target=face.layout[index]
@@ -291,15 +291,17 @@ export function enter(api){
   b.className='shelf'+(section.saved?' personal':!section.books.length?' vacant':'')
   if(section.saved)symbol(b,'mark')
   else node(b,'span','number',String(index+1).padStart(2,'0'))
-  node(b,'span','shelf-name',section.saved&&savedCases.length===1?'Saved bookcase':section.label)
+  const name=node(b,'span','shelf-name',section.saved&&savedCases.length===1?'Saved bookcase':section.label)
+  if(section.stair)node(name,'span','location','Under the stairs')
   const n=section.books.length
   node(b,'span','book-count',n?n+' '+(n===1?'book':'books'):'Empty')
   node(b,'span','chevron','›').setAttribute('aria-hidden','true')
   if(!section.saved){
-   b.setAttribute('aria-label',section.label+' · '+(n?n+' books':'Empty')+' · Side A')
+   const location=section.stair?' · Under the stairs':''
+   b.setAttribute('aria-label',section.label+location+' · '+(n?n+' books':'Empty')+' · Side A')
    const reverse=button('B',()=>jump(section,null,1),row)
    reverse.className='reverse'+(n>caseSize?' filled':'')
-   const hint=section.label+' · Side B · '+(n>caseSize?(n-caseSize)+' books':'Empty')
+   const hint=section.label+location+' · Side B · '+(n>caseSize?(n-caseSize)+' books':'Empty')
    reverse.title=hint;reverse.setAttribute('aria-label',hint)
   }
   return b
@@ -316,7 +318,7 @@ export function enter(api){
   group.setAttribute('aria-labelledby',title.id)
   const rows=items.map(item=>shelf(item,item.number-1,list))
   const personal=floor===0?savedCases[savedPage]:null
-  if(personal&&savedCases.length===1)rows[perFloor]=shelf(personal,null,list)
+  if(personal&&savedCases.length===1)rows.push(shelf(personal,null,list))
   const fold=node(group,'details','floor-guide')
   fold.open=wideGuide.matches
   node(fold,'summary','','Floor plan')
@@ -327,7 +329,7 @@ export function enter(api){
   positions.forEach(({x,y,section},i)=>{
    if(!section)return
    const key=button('',()=>jump(section),drawing)
-   key.className='map-key'+(section.saved?' personal':!section.books.length?' vacant':'')
+   key.className='map-key'+(section.saved?' personal':!section.books.length?' vacant':'')+(section.stair?' stair':'')
    key.style.left=x/928*100+'%';key.style.top=y/736*100+'%'
    key.setAttribute('aria-label','Visit '+section.label)
    if(section.saved)symbol(key,'mark')
@@ -363,8 +365,8 @@ export function enter(api){
   }
   const go=button('Visit floor '+(floor+1)+'  ›',()=>visit(floor,room),nav)
   go.className='visit'
-  const start=room*bays.length+floor*perFloor
-  roomIndex(room,floor,sections.slice(start,start+perFloor))
+  const offset=room*bays.length
+  roomIndex(room,floor,sections.slice(offset+floorStart[floor],offset+floorStart[floor+1]))
   if(floor||savedCases.length>1)savedButtons()
   const links=books().filter(b=>!b.source).sort(byTitle)
   if(links.length){
@@ -510,7 +512,7 @@ export function enter(api){
   }
   if(data.action==='shelf')return {title:data.section.label+(data.section.saved?'':data.side?' · B':' · A'),select:()=>jump(data.section,null,data.side)}
   if(data.action==='plan'){
-   const region=data.regions.find(r=>Math.abs(hit.uv.x*928-r.x)<132&&Math.abs((1-hit.uv.y)*736-r.y)<29)
+   const region=data.regions.find(r=>Math.abs(hit.uv.x*928-r.x)<r.width/2&&Math.abs((1-hit.uv.y)*736-r.y)<29)
    if(region?.section)return {title:region.section.label,select:()=>jump(region.section)}
   }
   if(data.action==='directory'||data.action==='plan')return {title:'Directory',select:directory}

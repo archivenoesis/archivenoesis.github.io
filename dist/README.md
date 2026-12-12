@@ -18,7 +18,7 @@ Walk with WASD or the touch pad. Drag to look, or turn with the left and right a
 
 Follow either carpeted staircase to the upper floors. Turn at a landing for the shelves or continue straight up. The rear bridges connect both wings. The floor button opens the directory at your current level. Select a floor and choose Visit to go there directly.
 
-Each room has four floors of eight double-sided cases. Side A faces the atrium and side B faces the windows. Each holds three tiers of nine books, giving one discipline 54 places per case. Larger collections continue in the next case and additional rooms appear as needed. The Saved case by the entrance stays available in every room with separate pages of 27. Independent links remain available in the directory, search and Saved.
+Each room has 12 double-sided cases on Floor 1 and eight on each upper floor. Walk past the paneled entrance stairs to find four full-height cases under the blue banners. In Room 1, cases 09 and 10 stand below the flights from Floor 2 to Floor 3. Cases 11 and 12 are farther back beneath the flights to Floor 4. Side A faces the atrium and side B faces the windows. Each side holds three tiers of nine books, giving one discipline 54 places per case. Larger collections continue in the next case and additional rooms appear as needed. The Saved case by the entrance stays available in every room with separate pages of 27. Independent links remain available in the directory, search and Saved.
 
 Inside the hall, hold R or drag upward to see the constellations around the sun beneath the rooftop lantern. The brass ribs follow the copper dome. The lunar panels above the rear gallery follow the pitch of the slate roof. Hold F to look down or use Entrance to face the directory again.
 

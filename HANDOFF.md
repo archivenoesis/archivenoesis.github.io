@@ -1,10 +1,18 @@
 # ArchiveNoesis handoff
 
-Updated 12 December 2026 · Windows PowerShell · `C:\Noesis\Archive`
+Updated 13 December 2026 · Windows PowerShell · `C:\Noesis\Archive`
 
 ## Start the next chat
 
 > Read HANDOFF.md, AGENTS.md and SETUP.md. Inspect the current checkout and both staged and unstaged changes before editing. Continue from the existing Lite and Full implementation. Work directly in the project, preserve unrelated work and test your changes locally. Keep publishing separate. Wait for my next design request.
+
+**Ground-floor cases beneath the upper galleries, 13 December 2026.** Local changes on `main` at `fa3d67f`. No catalog edits, publishing or deployment.
+
+The entrance stairs retain their original diamond paneling and paired brass trim. The four new full-height, double-sided cases stand on Floor 1 in the open spaces beneath the upper flights. In the first room, 09 and 10 are below the stairs from Floor 2 to 3. Cases 11 and 12 sit below the flights from Floor 3 to 4. Each side has three tiers of nine, adding 216 places. There are 12 cases on Floor 1 and eight on each upper floor, plus the separate Saved case by the doors.
+
+`dist/levels.js` uses the upper flight centres for the four cases. Movement and picking share the floor layout. `dist/architecture.js` uses the standard freestanding frames and book layout throughout, and batches the cobalt banners with gold embroidery into one draw. The globe and rings remain 19% larger, 1.06 m higher and 1.55 m farther into the hall. `dist/hall.js` and `dist/style.css` update the directory and floor plan. Also updated `test-hall.mjs`, `AGENTS.md` and `dist/README.md`. No new dependencies.
+
+`node test-hall.mjs` passed in Windows Chrome 158 on AMD Radeon Graphics with D3D11. Checked both stair routes, cross-aisles around the four cases, 72 shelf approaches, 216 temporary books, 24 targeted selections, desk occlusion, bookmarks, room paging and touch emulation. The daylight test now samples the reading window from the aisle beside 02B because the new bookcase hides it from the entrance. Loading through orbit checks and the full flight took 10.6 seconds at 1100 × 700. The next 30 animation callbacks averaged 46 per second in this short sample. JS syntax and `node backend/test.mjs` passed. Physical phones and live OAuth remain untested.
 
 **Aligned exterior and reading hall, 12 December 2026.** The local working tree on `main` at `12bfb43` includes the four-floor revision below and the new `dist/levels.js`. No publishing, remote changes or catalog edits.
 

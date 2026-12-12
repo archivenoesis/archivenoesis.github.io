@@ -33,7 +33,7 @@ Keep dist/firmament.js lazy with the rest of Full. It generates the Milky Way, l
 
 Use the shared elevations in dist/levels.js for both faces of the four-storey library. Keep the reading windows aligned with the desks and retain solid panels between them. The glass in dist/craft.js shares the same textures and positions on both faces, including the entrance rose and the tall index window. Preserve the copper wings and clock gable. Check the hall at noon and midnight.
 
-Keep stair runs, landings, bridges, furniture, columns, collision heights and case coordinates together in dist/levels.js. Test ascent and descent on both sides and keep jumps clear of rails and furniture.
+Keep stair runs, landings, bridges, furniture, columns, collision heights, case coordinates and the orrery centre together in dist/levels.js. Test ascent and descent on both sides and keep jumps clear of rails and furniture. Leave the stair signs, rear window and floor markers clear when placing gallery banners.
 
 Use the same world direction for the visible disc, the directional light, shadows, sky and cloud banks. Turning away from the moon should reveal a darker sky while the entrance lamps stay warm. Keep the exterior and hall light sets separate and share the depth buffer through the doorway. The desktop checks in test-hall.mjs compare the facade at noon and midnight and the night sky in opposite directions.
 
@@ -51,7 +51,7 @@ Use the same world direction for the visible disc, the directional light, shadow
 
 ## One catalog across every mode
 
-- Reserve shelves on all four floors for visible subjects with a repository source. Keep empty slots clear. Display books spine-out and bring the front cover forward on hover. Independent links remain available through the directory, search and Saved. Each floor has eight freestanding pairs. Each side holds three tiers of nine books. Fill side A then B with the same discipline before continuing into another pair. Keep the Saved case beside the entrance separate and paginate it independently.
+- Reserve shelves on all four floors for visible subjects with a repository source. Keep empty slots clear. Display books spine-out and bring the front cover forward on hover. Independent links remain available through the directory, search and Saved. Each floor has eight outer pairs. The ground floor adds four freestanding pairs in the open bays directly below the upper stair flights. Keep the diamond panels on the entrance stairs and the blue and gold banners above. Use floorStart for the directory and caseFace for placement and jumps. Each side holds three tiers of nine. Fill side A then B with the same discipline before continuing into another pair. Keep the Saved case beside the entrance separate and paginate it independently.
 - In Full mode, sort each discipline and the Saved collection by title before dividing them into cases. Keep the shared catalog's configured order intact for Lite. Derive binding colors, heights and thicknesses from the stable book ID. Use the same left-aligned layout for rendering, picking and direct jumps. Check the rear pillars and the first and last slots on every tier.
 - The directory and the ground-floor wall map share a plan. Keep floor selection, both shelf sides, empty categories and Saved accessible. Align the numbered keys with the shelf labels. Keep the list usable without the map and check the collapsible plan on narrow screens.
 

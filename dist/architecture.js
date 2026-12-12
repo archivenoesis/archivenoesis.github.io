@@ -2,7 +2,8 @@ import * as T from './vendor/three.module.min.js'
 import {atmosphere,daylight,lampField} from './daylight.js'
 import {nightSky,fixedStars,lunarSurface,domeChart} from './firmament.js'
 import {causeway,loosePages,observatory,innerRoof,clerestory,libraryGlass,boughs,atlasDesk} from './craft.js'
-import {bays,savedBay,perFloor,levelAt,galleries,eye,rise,rows,stack,columns,turrets,back,front,wall} from './levels.js'
+import {bays,savedBay,floorStart,caseFace,levelAt,galleries,eye,rise,rows,floors,columns,turrets,back,front,wall,
+ orrery} from './levels.js'
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
 const tau=2*pi
 const perTier=9
@@ -38,10 +39,11 @@ export function shelfLayout(books){
 // The wall uses titles in the same locations as the menu's numbered keys.
 export function drawFloorGuide(c,sections,savedCase,wall=false){
  const w=928,h=736,gold='#e5bd76',edge='#956f40',pale='#fff0be'
- const cx=w/2,cy=335
+ const cx=w/2,cy=savedCase?432:335
  const places=rows.flatMap((_,i)=>[[166,496-126*i],[762,496-126*i]])
- const regions=places.map(([x,y],i)=>({x,y,section:sections[i]}))
- if(savedCase)regions.push({x:196,y:609,section:savedCase})
+ if(savedCase)places.push([336,307],[592,307],[336,181],[592,181])
+ const regions=places.map(([x,y],i)=>({x,y,section:sections[i],width:sections[i]?.stair?236:264}))
+ if(savedCase)regions.push({x:196,y:609,section:savedCase,width:264})
  c.save()
  c.scale(c.canvas.width/w,c.canvas.height/h)
  function line(points,color=edge,width=2){
@@ -94,6 +96,7 @@ export function drawFloorGuide(c,sections,savedCase,wall=false){
  }
  // Compass rose, meridians and the orrery at the center of the hall.
  c.save();c.translate(cx,cy)
+ if(savedCase)c.scale(.57,.57)
  for(const r of [117,129,143,158,177])ring(0,0,r,r===143?gold:'#b28b5c87')
  for(let j=0;j<72;j++){
   c.rotate(tau/72)
@@ -112,11 +115,11 @@ export function drawFloorGuide(c,sections,savedCase,wall=false){
  }
  ring(79,-39,7,gold,2,pale)
  c.restore()
- for(const {x,y,section} of regions){
+ for(const {x,y,section,width} of regions){
   if(wall&&section){
-   c.fillStyle=section.saved?'#4e2536':'#162e44';c.fillRect(x-132,y-29,264,58)
-   c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(x-132,y-29,264,58)
-   type(section.saved?'Saved':section.label,x,y+2,29,245)
+   c.fillStyle=section.saved?'#4e2536':section.stair?'#19416a':'#162e44';c.fillRect(x-width/2,y-29,width,58)
+   c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(x-width/2,y-29,width,58)
+   type(section.saved?'Saved':section.label,x,y+2,29,width-18)
   }else if(!section){
    for(let j=-1;j<=1;j++)line([[x-56,y+j*10],[x+56,y+j*10]],'#bba1716b',4)
   }
@@ -978,7 +981,7 @@ export function architecture(scene,renderer,wake){
  let marble,reflection,plan,turnRings,lightHall,hallVisible=false
  function build(){
   const light=new T.PointLight(0x9de4ff,11,10,1.65)
-  light.position.set(0,3,-2);room.add(light)
+  light.position.set(0,orrery.height,orrery.z);room.add(light)
   const motes=own(new T.BufferGeometry())
   motes.setAttribute('position',new T.Float32BufferAttribute(
    Array.from({length:380},()=>[(rand()-.5)*12,.65+rand()*6,(rand()-.5)*17]).flat(),3))
@@ -1009,7 +1012,69 @@ export function architecture(scene,renderer,wake){
    for(let i=0;i<6;i++)cyl(gold,x+.142*Math.sin(i*tau/6),y,z+.142*Math.cos(i*tau/6),.019,.57,.019)
    flare(effects,x,y,z,2.6)
   }
-  galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle})
+  // Embroidered standards. The lower hem follows the point of the cloth,
+  // while the top gathers around a level brass rod even over sloping rails.
+  const silk=paint(384,768,(c,w,h)=>{
+   const blue=c.createLinearGradient(0,0,0,h)
+   for(const [t,color] of [[0,'#0a2249'],[.18,'#245fba'],[.67,'#174286'],[1,'#0b2450']])blue.addColorStop(t,color)
+   c.fillStyle=blue;c.fillRect(0,0,w,h)
+   const thread=c.createLinearGradient(0,0,w,0)
+   for(const [t,color] of [[0,'#ab7238'],[.25,'#ffda82'],[.55,'#f9c771'],[.83,'#fbe3a4'],[1,'#b5793b']])thread.addColorStop(t,color)
+   c.strokeStyle=c.fillStyle=thread
+   for(const d of [9,20,36]){
+    c.lineWidth=d===20?6:2;c.strokeRect(d,28+d,w-d*2,h-28-d*2)
+   }
+   c.translate(w/2,0)
+   for(const x of [-164,164])for(let y=86;y<736;y+=25){
+    c.save();c.translate(x,y);c.rotate(pi/4);c.fillRect(-3,-3,6,6);c.restore()
+   }
+   c.lineWidth=2
+   for(const s of [-1,1]){
+    c.beginPath();c.moveTo(s*148,75);c.quadraticCurveTo(s*130,145,0,155);c.stroke()
+    c.beginPath();c.moveTo(s*148,473);c.quadraticCurveTo(s*28,543,0,677);c.stroke()
+   }
+   c.save();c.translate(0,318)
+   for(const r of [76,107,115,134]){
+    c.lineWidth=r===107?5:2;c.beginPath();c.arc(0,0,r,0,tau);c.stroke()
+   }
+   for(let i=0;i<48;i++){c.rotate(tau/48);c.fillRect(-1.6,119,3.2,i%3?6:13)}
+   for(let i=0;i<8;i++){
+    c.rotate(pi/4)
+    c.beginPath();c.moveTo(-22,32);c.lineTo(0,i%2?159:96);c.lineTo(22,32);c.lineTo(0,49);c.fill()
+   }
+   c.beginPath();c.arc(0,0,32,0,tau);c.fill()
+   c.fillStyle='#123973';c.beginPath();c.arc(10,-6,26,0,tau);c.fill();c.restore()
+   for(const [y,r] of [[102,26],[519,29],[570,12],[694,16]])letter(c,'✦',0,y,2*r,2*r)
+   c.resetTransform()
+   for(let x=0;x<w;x++){
+    const fold=Math.sin(6*pi*x/w+.4)+.36*Math.sin(12*pi*x/w)
+    c.fillStyle='rgba(2,10,37,'+(.21+.17*fold)+')';c.fillRect(x,0,1,h)
+   }
+  })
+  const cloth=own(new T.PlaneGeometry(1,1,20,12))
+  const pos=cloth.attributes.position
+  for(let i=0;i<pos.count;i++){
+   const u=pos.getX(i),v=.5-pos.getY(i)
+   const point=.49*(1-Math.abs(2*u))*Math.max(0,3*v-2)
+   const z=.044*Math.cos(6*pi*u+.4)*(1-.45*v)+.086*Math.sin(pi*v)
+   pos.setXYZ(i,u*1.33,-2.12*v-point,z)
+  }
+  cloth.computeVertexNormals()
+  const hang=(x,y,z,a,slope=0)=>{
+   const nx=Math.sin(a),nz=Math.cos(a)
+   const root=y-.08-.57*slope
+   const sheet=print(room,silk,1,1,x+nx*.18,root,z+nz*.18,a)
+   sheet.geometry=cloth;sheet.material.side=T.DoubleSide
+   box(gold,x+nx*.18,root,z+nz*.18,1.62,.049,.049,0,a)
+   for(const s of [-1,1]){
+    const drop=.11+slope*(.57+s*nx*.57)
+    box(gold,x+nz*s*.57+nx*.11,root+drop/2,z-nx*s*.57+nz*.11,.048,drop,.17,0,a)
+    shape(ball,gold,x+nz*s*.81+nx*.18,root,z-nx*s*.81+nz*.18,.104,.104,.104)
+   }
+   cyl(gold,x+nx*.205,root-2.67,z+nz*.205,.04,.16,.04)
+   shape(ball,gold,x+nx*.205,root-2.74,z+nz*.205,.085,.12,.085)
+  }
+  galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang})
   innerRoof({room,own,paint,chart:domeChart(paint,stars),shape,box,band,ball,wood,gold,flare,effects,glow})
   // Repeat the entrance's sunrise engraving on the lintel inside.
   print(room,fan,5.32,2.66,0,8.64,8.89,pi)
@@ -1033,7 +1098,8 @@ export function architecture(scene,renderer,wake){
     c.fillStyle='#836840';c.fillRect(x,0,3,h)
     for(let i=0;i<h;i+=30)c.fillRect(x-4,i,11,9)
    }
-   c.translate(768,1259);c.scale(.435,.599)
+   const dialY=(orrery.z-back+.01)*h/(front-back+.02)
+   c.translate(768,dialY);c.scale(.435,.599)
    for(const r of [425,410,360,350,233,222,170]){
     c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=r===425||r===350?'#101722':'#68462d'
     if(r===425||r===360||r===350)c.fill()
@@ -1043,7 +1109,7 @@ export function architecture(scene,renderer,wake){
     c.rotate(pi/16);c.beginPath();c.moveTo(-14,226);c.lineTo(0,i%4?267:342);c.lineTo(14,226);c.fillStyle='#987447';c.fill()
    }
    c.resetTransform()
-   const shadow=c.createRadialGradient(768,1259,69,768,1259,122)
+   const shadow=c.createRadialGradient(768,dialY,69,768,dialY,122)
    shadow.addColorStop(0,'#100918e0');shadow.addColorStop(1,'#10091800')
    c.fillStyle=shadow;c.fillRect(0,0,w,h)
    // Occlusion at the feet of the colonnades and warm lantern spill.
@@ -1230,10 +1296,10 @@ export function architecture(scene,renderer,wake){
   flush(chart)
   plan=print(chart,null,3.71,2.94,0,1.705,.048)
   plan.userData.action='plan';targets.push(plan)
-  // Both halves of a freestanding case meet at a solid divider.
-  const panel=paint(768,512,(c,w,h)=>{
+  // One shadow per tier, shared by all cases.
+  const panel=paint(768,172,(c,w,h)=>{
    c.fillStyle='#341f1b';c.fillRect(0,0,w,h)
-   for(let i=0;i<5500;i++){
+   for(let i=0;i<1850;i++){
     c.fillStyle=i%2?'#cd855713':'#08030728'
     const x=rand()*w,y=rand()*h
     c.fillRect(x,y,rand()*2,rand()*126)
@@ -1242,11 +1308,9 @@ export function architecture(scene,renderer,wake){
     c.fillStyle='#120c0c';c.fillRect(x,0,3,h)
     c.fillStyle='#684034';c.fillRect(x+3,0,2,h)
    }
-   for(const [y,bottom] of [[0,171],[171,341],[341,512]]){
-    const g=c.createLinearGradient(0,y,0,bottom)
-    g.addColorStop(0,'#04040aef');g.addColorStop(.7,'#0e08094d');g.addColorStop(1,'#090609a0')
-    c.fillStyle=g;c.fillRect(0,y,w,bottom-y)
-   }
+   const g=c.createLinearGradient(0,0,0,h)
+   g.addColorStop(0,'#04040aef');g.addColorStop(.7,'#0e08094d');g.addColorStop(1,'#090609a0')
+   c.fillStyle=g;c.fillRect(0,0,w,h)
   })
   const invisible=own(new T.MeshBasicMaterial({visible:false}))
   const binding=own(cube.clone())
@@ -1256,16 +1320,13 @@ export function architecture(scene,renderer,wake){
   bounds.forEach(([left,right],side)=>{
    for(let j=0;j<4;j++)binding.attributes.uv.setXY(side*4+j,(j%2?right:left)/512,(j<2?3:477)/480)
   })
-  const locations=bays.flatMap(([x,z,a,y])=>[[x,z,a,y],[x,z,a+pi,y]])
-  for(const [x,z,a,y] of [...locations,savedBay]){
-   const group=local(x,z,a)
-   group.position.y=y
+  function stackFrame(group){
    box(dark,0,1.63,.018,3.94,3.26,.036)
    box(wood,0,.092,.229,3.95,.178,.453)
    box(gold,0,.11,.459,3.96,.032,.025)
    box(wood,0,3.05,.34,3.78,.44,.18)
    for(const side of [-1,1])shape(ball,gold,side*1.14,3.05,.43,.073,.073,.04)
-   print(group,panel,3.75,2.59,0,1.497,.037)
+   for(let i=0;i<3;i++)print(group,panel,3.75,.865,0,.635+i*.865,.037)
    for(const y of [.202,1.067,1.932,2.797,3.30]){
     box(wood,0,y,.23,4,.088,.46);box(gold,0,y,.465,3.98,.016,.02)
     box(dark,0,y-.05,.42,3.98,.022,.09)
@@ -1277,8 +1338,14 @@ export function architecture(scene,renderer,wake){
     box(gold,i*1.99,1.64,.355,.015,2.82,.019)
     for(const h of [.27,1.6,3.02])box(gold,i*1.99,h,.18,.015,.026,.36)
    }
+   return print(group,null,3.53,.416,0,3.05,.458)
+  }
+  const locations=bays.flatMap(b=>[caseFace(b),caseFace(b,1)])
+  for(const {x,z,angle,y} of [...locations,caseFace(savedBay)]){
+   const group=local(x,z,angle)
+   group.position.y=y
+   const sign=stackFrame(group)
    flush(group)
-   const sign=print(group,null,3.53,.416,0,3.05,.458)
    sign.visible=false
    signs.push(sign)
    const mat=own(new T.MeshBasicMaterial())
@@ -1311,13 +1378,17 @@ export function architecture(scene,renderer,wake){
     return volume
    }
   }
-  const pedestal=local(0,-3,0)
-  for(const [y,w,h,color] of [[.14,2.6,.22,dark],[.3,2.35,.12,gold],[.83,2.13,1,wood],[1.31,2.38,.12,gold],[1.43,2.55,.14,navy],[1.65,.4,.4,gold]]){
+  const pedestal=local(0,orrery.z,0)
+  for(const [y,w,h,color] of [[.14,2.6,.22,dark],[.3,2.35,.12,gold],[.83,2.13,1,wood],[1.31,2.38,.12,gold],[1.43,2.55,.14,navy],[1.516,2.34,.043,navy],[1.55,1.24,.082,gold],[1.595,1.16,.033,navy]]){
    cyl(color,0,y,0,w,h,w)
   }
   for(const y of [.22,.39,1.18,1.48])cyl(gold,0,y,0,2.44,.043,2.44)
+  for(const r of [.37,.52,.77,1.12])shape(band,gold,0,r<.6?1.617:1.54,0,r,r,1,pi/2)
+  shape(ball,lit,0,1.61,0,.48,.125,.48)
+  flare(pedestal,0,1.69,0,1.55,blueHaze)
   for(let j=0;j<36;j++){
    const a=tau*j/36
+   box(j%3?gold:lit,.932*Math.sin(a),1.543,.932*Math.cos(a),.019,.015,j%3?.11:.27,0,a)
    box(j%3?0x9b6c40:gold,1.062*Math.sin(a),.79,1.062*Math.cos(a),.045,.77,.065,0,a)
   }
   box(wood,0,.96,1.1,2.17,.87,.29)
@@ -1329,8 +1400,11 @@ export function architecture(scene,renderer,wake){
   flush(pedestal)
   // Include the gaps between the rings when aiming at the directory.
   const marker=new T.Mesh(cube,own(new T.MeshBasicMaterial({visible:false})))
-  marker.scale.set(2.25,4.65,2.25);marker.position.y=2.34
+  marker.scale.set(2.25,1.55,2.25);marker.position.y=.775
   marker.userData.action='directory';pedestal.add(marker);targets.push(marker)
+  const instrument=new T.Mesh(ball,marker.material)
+  instrument.scale.setScalar(3*orrery.scale);instrument.position.y=orrery.height
+  instrument.userData.action='directory';pedestal.add(instrument);targets.push(instrument)
   const directory=print(pedestal,paint(832,320,(c,w,h)=>{
    const enamel=c.createRadialGradient(416,100,16,416,150,391)
    enamel.addColorStop(0,'#213f59');enamel.addColorStop(1,'#091426')
@@ -1350,7 +1424,7 @@ export function architecture(scene,renderer,wake){
    c.fillText('Browse all subjects',416,243,615)
   }),2.08,.81,0,.96,1.252)
   directory.userData.action='directory';targets.push(directory)
-  pedestal.add(spin);spin.position.y=3.15
+  pedestal.add(spin);spin.position.y=orrery.height;spin.scale.setScalar(orrery.scale)
   // Suspended celestial instrument and engraved horizon dial.
   const lunar=paint(512,256,(c,w,h)=>{
    c.fillStyle='#d3f9ff';c.fillRect(0,0,w,h)
@@ -1372,7 +1446,7 @@ export function architecture(scene,renderer,wake){
   const moon=new T.Mesh(own(new T.SphereGeometry(.56,56,36)),own(new T.MeshBasicMaterial({map:lunar})))
   spin.add(moon)
   const haloMat=own(blueHaze.clone());haloMat.opacity=.89
-  flare(pedestal,0,3.15,.63,4.3,haloMat)
+  flare(pedestal,0,orrery.height,.63*orrery.scale,4.3*orrery.scale,haloMat)
   moon.material.color.setRGB(1.28,1.65,1.7)
   // Tapered shafts of scattered moonlight beneath the clerestory.
   const beam=paint(256,512,(c,w,h)=>{
@@ -1432,9 +1506,10 @@ export function architecture(scene,renderer,wake){
   // Bookmark changes need only rebuild the saved case, not the room plan.
   const oldMap=plan.material.map
   const regions=plan.userData.regions
-  if(oldMap&&regions.slice(0,perFloor).every((region,i)=>region.section===sections[i])){
-   regions[perFloor].section=savedCase
-  }else drawPlan(sections.slice(0,perFloor),savedCase,oldMap)
+  const count=floorStart[1]
+  if(oldMap&&regions.slice(0,count).every((region,i)=>region.section===sections[i])){
+   regions[count].section=savedCase
+  }else drawPlan(sections.slice(0,count),savedCase,oldMap)
   updateVolumes(sections,savedCase)
  }
  function drawPlan(sections,savedCase,oldMap){
@@ -1692,7 +1767,7 @@ export function architecture(scene,renderer,wake){
  const candidates=[],hits=[],range=new T.Sphere(),blocker=new T.Box3(),impact=new T.Vector3()
  function hitTest(ray,held=pulled){
   candidates.length=hits.length=0
-  const origin=ray.ray.origin,base=levelAt(origin.y)*rise
+  const origin=ray.ray.origin,floor=levelAt(origin.y),base=floor*rise
   // A case can only be read from its own aisle on the current floor.
   if(!base)for(const object of targets)if(object.visible)candidates.push(object)
   for(const [i,face] of faces.entries()){
@@ -1720,10 +1795,10 @@ export function architecture(scene,renderer,wake){
   // Screen off the solid ends and backs of intervening stacks.
   const data=hit.object.userData
   const ownCase=(data.volume||hit.object).userData.face?.group||hit.object.parent
-  for(const s of [-1,1])for(const z of rows){
-   if(ownCase?.position.x===s*stack&&ownCase.position.z===z)continue
-   blocker.min.set(s*stack-.396,base,z-1.98)
-   blocker.max.set(s*stack+.396,base+3.34,z+1.98)
+  for(const [x,z] of floors[floor]){
+   if(ownCase?.position.x===x&&ownCase.position.z===z)continue
+   blocker.min.set(x-.396,base,z-1.98)
+   blocker.max.set(x+.396,base+3.34,z+1.98)
    if(ray.ray.intersectBox(blocker,impact)&&impact.distanceTo(origin)<hit.distance-.01)return
   }
   return hit
