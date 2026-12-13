@@ -4,6 +4,11 @@
       "id": "repo:scholardraft",
       "code": "Template",
       "field": "Tools"
+    },
+    {
+      "id": "repo:csc155",
+      "field": "Tools",
+      "shelf": 11
     }
   ]
 }
