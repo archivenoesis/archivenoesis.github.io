@@ -235,14 +235,21 @@ try{
  await mode('full')
  const start=Date.now()
  await p.waitForSelector('#doors',{timeout:60000})
- assert(!await p.isVisible('#skip'))
+ assert.equal(await p.locator('#skip,#arrival').count(),0)
+ assert(!await p.isVisible('#guide'))
  assert(!await p.isVisible('#outside'))
  await p.mouse.click(170,270)
  const gate=await p.locator('#doors').boundingBox()
  await p.mouse.move(gate.x+gate.width/2,gate.y+gate.height/2)
+ await p.waitForTimeout(700)
+ assert(await p.isVisible('#hall.orbiting #doors'))
+ assert.deepEqual(await p.locator('#doors').evaluate(el=>{
+  const style=getComputedStyle(el)
+  return [style.outlineStyle,style.boxShadow!=='none']
+ }),['solid',true])
  await p.mouse.down();await p.mouse.move(400,392,{steps:5});await p.mouse.up()
  await p.waitForSelector('#doors',{state:'hidden'})
- assert(await p.isVisible('.orbiting #guide'))
+ assert(await p.isVisible('#hall.orbiting'))
  await p.click('#home');await p.click('#doors')
  await p.waitForSelector('#outside')
  console.log('Load, orbit check and flight through handover',Date.now()-start,'ms')
@@ -257,7 +264,7 @@ try{
  assert.equal(await p.isVisible('#loading'),false)
  assert.equal(await p.isVisible('#skyTime'),false)
  await p.click('#outside')
- await p.waitForSelector('.orbiting #guide')
+ await p.waitForSelector('#hall.orbiting')
  assert(await p.isVisible('#doors'))
  const sky=p.getByRole('slider',{name:'Time of day'})
  const disc=await sky.boundingBox()
@@ -421,7 +428,7 @@ try{
  await mode('light');await p.click('#saved')
  assert.equal(await p.textContent('#cards h3'),'Operating Systems')
  assert.equal(await p.evaluate(()=>localStorage['noesis.rows']),'true')
- await mode('full');await p.click('#doors');await p.click('#skip');await p.waitForSelector('#outside')
+ await mode('full');await p.click('#doors');await p.waitForSelector('#outside')
  await p.click('#directory');await p.locator('.pair .shelf').first().click()
  await p.keyboard.press('Enter')
  await p.waitForSelector('#contents img')
@@ -443,7 +450,7 @@ try{
  await p.click('#matches button:has-text("Choose shelf")')
  await p.waitForSelector('#doors')
  assert(!await p.isVisible('#outside'))
- await p.click('#doors');await p.click('#skip');await p.waitForSelector('#outside')
+ await p.click('#doors');await p.waitForSelector('#outside')
  await p.keyboard.press('Enter')
  assert.equal(await p.textContent('#contents h2'),'Preview study')
  await p.close()
@@ -538,7 +545,7 @@ try{
   }
  }
  await m.tap('#outside')
- await m.waitForSelector('.orbiting #guide')
+ await m.waitForSelector('#hall.orbiting')
  assert.equal(await m.isVisible('#stick'),false)
  const moon=await m.locator('#skyTime').boundingBox()
  for(const [type,x,y] of [['touchStart',moon.x+24,moon.y+24],['touchMove',380,340],['touchEnd']]){
@@ -598,6 +605,21 @@ try{
  assert.match(await m.textContent('#contents h2'),/^Orbit 400 /)
  await m.tap('#dismiss')
  await m.setViewportSize({width:844,height:390})
+ const controls=await m.locator('#hud,#floor-jump,#outside,#stick').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()))
+ for(const [i,a] of controls.entries()){
+  assert(a.left>=0&&a.right<=844&&a.bottom<=390&&a.height>=40)
+  for(const b of controls.slice(i+1))assert(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom)
+ }
+ if(await m.isVisible('#expand-hall')){
+  await m.tap('#expand-hall')
+  await m.waitForSelector('#hall:fullscreen')
+  await m.tap('#expand-hall')
+  await m.waitForSelector('#hall:not(:fullscreen)')
+ }
+ await m.tap('#directory')
+ assert(await m.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth))
+ assert(await m.locator('#panelTitle').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)<=23))
+ await m.tap('#dismiss')
  await m.tap('#find')
  await m.fill('#contents input','Independent resource')
  assert.equal(await m.locator('#matches button:has-text("Go to shelf")').count(),0)
@@ -606,6 +628,13 @@ try{
  assert.equal(await m.locator('#matches a').count(),0)
  await m.fill('#contents input','CSC 155')
  assert.equal(await m.getAttribute('#matches a','href'),'https://example.org/change')
+ await m.locator('#matches button').first().tap()
+ await m.waitForSelector('.book-actions')
+ for(const [width,height] of [[844,390],[568,320]]){
+  await m.setViewportSize({width,height})
+  assert(await m.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth&&
+   el.querySelector('.book-actions').getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom))
+ }
  await m.tap('#dismiss')
  await m.tap('#mode input[value=light]')
  await m.evaluate(()=>{localStorage.removeItem('noesis.mode');localStorage['noesis.simple']='true'})

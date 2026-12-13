@@ -101,7 +101,6 @@ async function changeMode(next,failed=false){
  $('progress').value=0
  $('stage').textContent='Preparing the sky…'
  for(const button of $('hud').querySelectorAll('button'))button.disabled=true
- $('arrival').hidden=true
  const fail=error=>{
   if(id!==generation)return
   console.warn('Reading hall unavailable',error)

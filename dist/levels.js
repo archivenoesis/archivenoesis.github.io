@@ -167,7 +167,12 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
     rail(s*inner,start,y,s*(outer-inner),0)
     rail(s*outer,start,y,0,-run)
     rail(s*inner,front,y,0,start-front)
-    if(f<levels-1)rail(s*inner,end,y,0,flights[f].start-end)
+    const next=flights[f]
+    if(next){
+     rail(s*inner,end,y,0,next.start-end)
+     // Below the upper landing, the gallery continues to the rear bridge.
+     if(next.end>bridge)rail(s*inner,next.end,y,0,bridge-next.end)
+    }
    }
    // Transverse ceiling joists seat the piers and divide the reading bays.
    for(const z of columns){

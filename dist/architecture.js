@@ -724,6 +724,15 @@ export function architecture(scene,renderer,wake){
  for(const s of [-1,1]){
   for(const [x,z,h,r] of turrets){
    cyl(blue,s*x,h/2,z,r*2,h,r*2)
+   // Carry the gallery stonework around the lower drums of the towers.
+   for(let j=0;j<18;j++){
+    const d=2*r+(j%3===0?.12:.078)
+    cyl(j%2?0x405572:0x394e68,s*x,.22+j*.43,z,d,.411,d)
+   }
+   for(const y of [.28,3.96,7.78]){
+    cyl(stone,s*x,y,z,2.27*r,.18,2.27*r)
+    cyl(navy,s*x,y-.14,z,2.19*r,.094,2.19*r)
+   }
    for(const y of [7.8,10.35,h-4,h-.46,h]){
     cyl(stone,s*x,y,z,2.18*r,.22,2.18*r)
     cyl(gold,s*x,y+.16,z,2.22*r,.07,2.22*r)
@@ -929,10 +938,20 @@ export function architecture(scene,renderer,wake){
  const fittings={own,print,shape,cyl,box,band,ball,flush,gold,glass,rose}
  clerestory({...fittings,room:outside,outer:true,ivory:stone})
  for(const s of [-1,1]){
+  // Hang the same embroidered standard in the solid bay beside the portico.
+  const railX=s*(wall+1.16),bayZ=front-2.78
+  print(outside,standard,2.16,8.1,railX,10.42,bayZ,s*pi/2)
+  for(const y of [6.37,14.47]){
+   box(gold,railX,y,bayZ,.104,.093,2.62)
+   for(const dz of [-1.18,1.18]){
+    box(0x967044,railX-s*.31,y,bayZ+dz,.64,.11,.113)
+    shape(ball,gold,railX,y,bayZ+dz,.19,.19,.19)
+   }
+  }
   const x=s*5.18
-  print(outside,standard,2.66,10.23,x,9.35,back-.96,pi)
-  for(const h of [4.2,14.5])box(gold,x,h,back-.97,3.1,.115,.18)
-  for(let j=-9;j<=9;j++)cyl(gold,x+j*.14,4.04,back-.97,.058,.21+.15*Math.cos(j*.7)**2,.058)
+  print(outside,standard,2.66,10.23,x,9.35,back-1.14,pi)
+  for(const h of [4.2,14.5])box(gold,x,h,back-1.15,3.1,.115,.18)
+  for(let j=-9;j<=9;j++)cyl(gold,x+j*.14,4.04,back-1.15,.058,.21+.15*Math.cos(j*.7)**2,.058)
  }
  function transmittedLight(shader){
   shader.uniforms.lampPower=lampPower
@@ -1666,7 +1685,8 @@ export function architecture(scene,renderer,wake){
   if(hallVisible&&decorative&&effects.children.length){
    effects.children[0].position.set(Math.sin(time*.24)*.42,Math.sin(time*.31)*.28,0)
   }
-  doors.forEach((door,i)=>door.rotation.y=(1-2*i)*1.55*(1-T.MathUtils.smoothstep(z,13,21))*T.MathUtils.smoothstep(z,7.08,9.04))
+  const opening=(1-T.MathUtils.smoothstep(z,13,21))*T.MathUtils.smoothstep(z,7.08,9.04)
+  doors.forEach((door,i)=>door.rotation.y=(1-2*i)*1.55*opening)
   // Pull the whole book past its neighbours before turning the cover out.
   // Reverse the same path on release, one volume at a time.
   function pose(v,show){
@@ -1743,8 +1763,8 @@ export function architecture(scene,renderer,wake){
   if(outside.visible)renderer.render(scene,camera)
   if(!hallVisible)return
   if(!outside.visible)return renderer.render(room,camera)
-  // During the centred entry flight, limit the second pass to the portal.
   const size=renderer.getSize(viewportSize)
+  // During the centred entry flight, limit the second pass to the portal.
   const aperture=2.1*camera.projectionMatrix.elements[0]/Math.max(.01,camera.position.z-10.15)
   renderer.autoClear=false
   // Clear exterior depth only in the gap between the swinging leaves.

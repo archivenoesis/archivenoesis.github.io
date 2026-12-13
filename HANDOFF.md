@@ -6,6 +6,12 @@ Updated 13 December 2026 · Windows PowerShell · `C:\Noesis\Archive`
 
 > Read HANDOFF.md, AGENTS.md and SETUP.md. Inspect the current checkout and both staged and unstaged changes before editing. Continue from the existing Lite and Full implementation. Work directly in the project, preserve unrelated work and test your changes locally. Keep publishing separate. Wait for my next design request.
 
+**Window and wall detail, 13 December 2026.** Local changes on `main` at `76a2bcd`. In `dist/craft.js` the reading windows share new stained glass, segmented arches and raised tracery on both faces. The rose and index window have additional metalwork. Staggered masonry, stepped piers and deeper ledges continue around the exterior. `dist/architecture.js` adds tower courses and side banners. The glass still uses generated artwork. No new assets or dependencies.
+
+Earlier in this checkout, `dist/levels.js` restored both second-floor balcony rails to the rear bridge. The exterior doors highlight on hover or keyboard focus and swing open as the camera approaches during the flight. Mobile Full mode has compact landscape controls, smaller text and a full-screen button on supported touch browsers. The button requests landscape and leaves portrait available if rotation is unsupported. Removed persistent control hints and Skip flight while retaining contextual labels. See `dist/hall.js`, `dist/architecture.js`, `dist/app.js`, `dist/index.html`, `dist/style.css` and `test-hall.mjs`. Updated `AGENTS.md` and `dist/README.md`.
+
+Inspected the exterior and reading desks at noon and midnight. `node test-hall.mjs` passed on Windows Chrome 158 with AMD Radeon Graphics and D3D11, including all 58 window positions, daylight, stair routes, 72 shelf approaches and emulated touch. Syntax and whitespace checks passed. Physical phones and live deployment were not tested. No catalog changes or publication.
+
 **Ground-floor cases beneath the upper galleries, 13 December 2026.** Local changes on `main` at `fa3d67f`. No catalog edits, publishing or deployment.
 
 The entrance stairs retain their original diamond paneling and paired brass trim. The four new full-height, double-sided cases stand on Floor 1 in the open spaces beneath the upper flights. In the first room, 09 and 10 are below the stairs from Floor 2 to 3. Cases 11 and 12 sit below the flights from Floor 3 to 4. Each side has three tiers of nine, adding 216 places. There are 12 cases on Floor 1 and eight on each upper floor, plus the separate Saved case by the doors.

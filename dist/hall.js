@@ -76,6 +76,35 @@ export function enter(api){
  floorButton.id='floor-jump';floorButton.hidden=true
  $('hall').append(floorButton)
  on(floorButton,'click',()=>directory())
+ // Only a direct tap requests fullscreen. Phones without orientation lock
+ // can still rotate normally, and Lite never inherits the hall's lock.
+ const hall=$('hall'),expand=document.createElement('button')
+ expand.id='expand-hall';expand.hidden=true
+ if(document.fullscreenEnabled&&hall.requestFullscreen){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  const corners=document.createElementNS(svg.namespaceURI,'path')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  svg.append(corners);expand.append(svg)
+  hall.append(expand)
+  function syncScreen(){
+   const full=document.fullscreenElement===hall
+   corners.setAttribute('d',full?'M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3':'M9 3H3V9M21 9V3H15M15 21H21V15M3 15V21H9')
+   expand.setAttribute('aria-label',full?'Exit full screen':'Full screen, landscape if available')
+  }
+  syncScreen()
+  on(document,'fullscreenchange',()=>{syncScreen();resize()})
+  on(expand,'click',async()=>{
+   try{
+    if(document.fullscreenElement===hall)return await document.exitFullscreen()
+    await hall.requestFullscreen()
+    if(!ac.signal.aborted&&document.fullscreenElement===hall)await screen.orientation?.lock?.('landscape')
+   }catch{
+    // Embedded browsers may allow fullscreen but decline rotation.
+    if(!ac.signal.aborted)syncScreen()
+   }
+  })
+ }
  let orbiting=false,azimuth=0,elevation=frontElevation,zoom=1,returning=null,leaving=false
  const radius=()=>T.MathUtils.clamp(38/camera.aspect,62.5,69)
  const orbitLens=()=>Math.min(1,camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))*radius()/42)
@@ -123,8 +152,6 @@ export function enter(api){
  }
  function outsideView(){
   ready=true;leaving=false;returning=null;flight=0
-  guide.hidden=false
-  $('arrival').hidden=true
   setExterior(true);orbitControls(0);focus();interact()
  }
  function depart(){
@@ -143,10 +170,6 @@ export function enter(api){
   returning={from:angle,elevation,zoom,t:0,duration,entering}
   wake()
   flight=0
-  if(entering){
-   $('arrival').hidden=reduced.matches
-   $('skip').focus({preventScroll:true})
-  }
  }
  function land(){
   const target=destination
@@ -159,7 +182,6 @@ export function enter(api){
  }
  on(exterior,'click',depart)
  on(door,'click',()=>faceFront(true))
- on($('skip'),'click',land)
  let view='',selection,query=$('query').value,onlySaved=false,highlight
  const keys=new Set()
  function resize(){
@@ -180,6 +202,8 @@ export function enter(api){
   stick.firstElementChild.style.transform=''
  }
  function dispose(){
+  if(document.fullscreenElement===hall)document.exitFullscreen().catch(()=>{})
+  expand.remove()
   floorButton.remove()
   exterior.hidden=true;$('hall').classList.remove('orbiting')
   ac.abort();pause();stop();clock.dispose()
@@ -214,7 +238,7 @@ export function enter(api){
   lens(0);interact()
   canvas.style.opacity=''
   ready=true;flight=1;stop();leaving=false;returning=null;setExterior(false)
-  $('arrival').hidden=true;stick.hidden=guide.hidden=false
+  stick.hidden=false;guide.hidden=true
   camera.position.set(x,eye+height,z);yaw=a;pitch=!height&&z===6.35?.195:0;turn()
   if(!panel.open)focus()
   wake()
@@ -235,7 +259,7 @@ export function enter(api){
  }
  function visit(floor,room){
   if(orbiting){
-   destination={floor,room,label:'Floor '+(floor+1)}
+   destination={floor,room}
    close();faceFront(false);return
   }
   changeRoom(Math.min(room,sections.length/bays.length-1))
@@ -245,7 +269,7 @@ export function enter(api){
   const i=section.saved?savedCases.indexOf(section):sections.indexOf(section)
   if(i<0)return
   if(orbiting){
-   destination={saved:section.saved,label:section.label,number:section.number,side,id:(book||section.books[0])?.id,book:book?.id}
+   destination={saved:section.saved,number:section.number,side,id:(book||section.books[0])?.id,book:book?.id}
    close();faceFront(false);return
   }
   if(section.saved){savedPage=i;changeRoom(page)}
@@ -583,9 +607,10 @@ export function enter(api){
  function pad(e){
   if(e.pointerId!==joystick)return
   const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
-  const length=Math.max(33,Math.hypot(x,y))
+  const radius=(r.width-stick.firstElementChild.offsetWidth)/2-2
+  const length=Math.max(radius,Math.hypot(x,y))
   dx=x/length;dy=y/length
-  stick.firstElementChild.style.transform='translate('+dx*33+'px,'+dy*33+'px)'
+  stick.firstElementChild.style.transform='translate('+dx*radius+'px,'+dy*radius+'px)'
  }
  on(stick,'pointerdown',e=>{focus();joystick=e.pointerId;stick.setPointerCapture(joystick);pad(e)})
  on(stick,'pointermove',pad)
@@ -596,7 +621,6 @@ export function enter(api){
   e.preventDefault()
   zoom=clampZoom(zoom*Math.exp(e.deltaY*.001))
  },{passive:false})
- const coarse=matchMedia('(pointer: coarse)')
  function orbitControls(dt){
   azimuth+=dt*(pressed('ArrowRight','KeyD')-pressed('ArrowLeft','KeyA'))
   elevation=T.MathUtils.clamp(elevation+dt*(pressed('ArrowUp','KeyW')-pressed('ArrowDown','KeyS')),-.42,1.12)
@@ -606,10 +630,6 @@ export function enter(api){
    lastDoorEye.copy(camera.position);positionDoor()
   }
   canvas.style.cursor=drag?'grabbing':'grab'
-  const touch=coarse.matches
-  const action=door.hidden?'Face the doors to enter':(touch?'Tap':'Click')+' the doors to enter'
-  const text=action+' · '+(destination?destination.label:(touch?'Drag to orbit · Pinch to zoom':'Drag to orbit · Scroll to zoom')+' · Drag the sun or moon to change time')
-  if(guide.textContent!==text)guide.textContent=text
  }
  function walk(dt){
   yaw+=dt*1.85*(pressed('ArrowLeft')-pressed('ArrowRight'))
@@ -635,7 +655,8 @@ export function enter(api){
   if(hit||!hover||drag||!hoverGrace||reduced.matches)highlight=hit?.volume
   canvas.style.cursor=drag?'grabbing':hit?'pointer':'grab'
   if(highlight&&!hit)return
-  const text=hit?.title||(!hover&&aim?.book&&aim.title)|| (coarse.matches?'Drag to look · Tap a book':'WASD to walk · Drag to look · Hover a spine')
+  const text=hit?.title||(aim?.book&&aim.title)||''
+  if(guide.hidden!==!text)guide.hidden=!text
   if(guide.textContent!==text)guide.textContent=text
  }
  function fly(){
@@ -737,6 +758,7 @@ export function enter(api){
     if(ready&&orbiting)clock.resize(orbitLens())
    }
    floorButton.hidden=!ready||orbiting
+   if(expand.hidden===ready)expand.hidden=!ready
    if(!floorButton.hidden){
     const label='Floor '+(levelAt(camera.position.y)+1)+'  ▾'
     if(floorButton.textContent!==label){

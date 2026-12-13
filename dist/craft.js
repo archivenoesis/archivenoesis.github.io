@@ -712,40 +712,73 @@ export function libraryGlass(paint){
   c.quadraticCurveTo(-r,w*.19,0,w*.022)
   c.quadraticCurveTo(r,w*.19,r,w*.56);c.lineTo(r,h);c.closePath();c.clip()
   const sky=c.createLinearGradient(0,0,0,h)
-  for(const [at,color] of [[0,'#16325c'],[.35,'#669bbd'],[.65,'#c7e1eb'],[.91,'#f2cc92'],[1,'#a76540']])sky.addColorStop(at,color)
+  for(const [at,color] of [[0,'#0b1a48'],[.28,'#23558b'],[.48,'#6baec7'],[.7,'#c0e4e8'],[.91,'#f2cc92'],[1,'#a76540']])sky.addColorStop(at,color)
   c.fillStyle=sky;c.fillRect(-w/2,0,w,h)
-  c.lineWidth=2;c.strokeStyle='#19273d9e'
+  // Irregular highlights along the bevels of individual pieces of glass.
+  c.lineWidth=2.4;c.strokeStyle='#152039cf'
   for(let i=-7;i<=7;i++)for(let j=0;j<=10;j++){
    const x=i*34,y=j*56+Math.abs(i%2)*28
    c.beginPath();c.moveTo(x-34,y);c.lineTo(x,y-28);c.lineTo(x+34,y);c.lineTo(x,y+28);c.closePath()
-   c.fillStyle=['#fffdd727','#80abbe31','#44578424','#ffde9831'][Math.floor(rand()*4)]
-   if(i===0||Math.abs(i)>5)c.fillStyle='#14244499'
+   const facet=c.createLinearGradient(x-12,y-27,x+9,y+27)
+   facet.addColorStop(0,'#10173870')
+   facet.addColorStop(.14,['#fffdd73a','#80abbe51','#24378441','#ffde9831'][Math.floor(rand()*4)])
+   facet.addColorStop(.84,'#abedff18');facet.addColorStop(1,'#fffed6aa')
+   c.fillStyle=i===0||Math.abs(i)>5?'#14244499':facet
    c.fill();c.stroke()
+   if(Math.abs(i)===3&&j%3===0){
+    c.save();c.translate(x,y);c.rotate(Math.PI/4)
+    for(let k=0;k<4;k++){
+     c.rotate(pi/2)
+     c.beginPath();c.ellipse(0,9,6,11,0,0,tau)
+     c.fillStyle='#943750';c.fill();c.stroke()
+    }
+    c.beginPath();c.arc(0,0,6,0,tau);c.fillStyle='#ffe09b';c.fill();c.stroke()
+    c.restore()
+   }
+  }
+  for(let i=0;i<2200;i++){
+   c.fillStyle=i%2?'#0b285a1f':'#fff9d637'
+   c.fillRect((rand()-.5)*w,rand()*h,1+rand()*2,1+rand()*8)
   }
   for(const s of [-1,1]){
    c.save();c.scale(s,1)
+   // Deep cobalt borders frame two paler lights over the reading desk.
+   c.beginPath();c.moveTo(36,h);c.lineTo(36,239);c.quadraticCurveTo(36,197,102,159)
+   c.quadraticCurveTo(166,198,166,239);c.lineTo(166,h)
+   c.lineWidth=21;c.strokeStyle='#122c67cb';c.stroke()
+   c.lineWidth=2;c.strokeStyle='#fcd491';c.stroke()
+   for(let y=248;y<h;y+=28)for(const x of [36,166]){
+    c.fillStyle=y%56===24?'#e99a53':'#b3efff'
+    c.beginPath();c.arc(x,y,4,0,tau);c.fill()
+   }
    c.beginPath();c.moveTo(13,h);c.lineTo(13,239);c.quadraticCurveTo(13,183,102,134)
    c.quadraticCurveTo(188,186,188,239);c.lineTo(188,h)
+   c.shadowColor='#07142e';c.shadowBlur=17;c.shadowOffsetY=7
    c.lineWidth=18;c.strokeStyle='#1c2841';c.stroke()
+   c.shadowBlur=c.shadowOffsetY=0
    c.lineWidth=4;c.strokeStyle='#d9ac66';c.stroke()
-   for(const y of [272,418]){
-    c.fillStyle='#182030';c.fillRect(10,y-4,198,8)
-    c.translate(102,y);c.rotate(Math.PI/4)
-    c.fillStyle='#eac482';c.fillRect(-12,-12,24,24)
-    c.fillStyle='#285069';c.fillRect(-7,-7,14,14)
-    c.rotate(-Math.PI/4);c.translate(-102,-y)
-   }
    c.restore()
   }
   c.translate(0,117)
-  for(const [r,color] of [[52,'#172436'],[46,'#c19b59'],[42,'#1c3652']]){
+  for(const [r,color] of [[59,'#172436'],[52,'#c19b59'],[49,'#1c3652']]){
    c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=color;c.fill()
   }
   for(let i=0;i<8;i++){
    c.rotate(Math.PI/4)
+   c.beginPath();c.ellipse(0,29,8,17,Math.PI/8,0,tau)
+   c.fillStyle=i%2?'#3171ac':'#67c9df';c.fill()
    c.beginPath();c.moveTo(-6,6);c.lineTo(0,i%2?36:26);c.lineTo(6,6);c.lineTo(0,0);c.closePath()
    c.fillStyle='#f7d795';c.fill()
   }
+  c.translate(0,-117)
+  const shade=c.createLinearGradient(-w/2,0,w/2,0)
+  for(const [stop,color] of [[0,'#030926d9'],[.21,'#05184800'],[.5,'#08132a52'],[.79,'#05184800'],[1,'#030926d9']])shade.addColorStop(stop,color)
+  c.fillStyle=shade;c.fillRect(-w/2,0,w,h)
+  const sheen=c.createLinearGradient(-w/2,h*.23,w/2,h*.61)
+  for(const [pos,alpha] of [[0,0],[.25,0],[.26,.14],[.37,0],[.4,.1],[.41,0],[.78,0],[.84,.15],[.9,0]]){
+   sheen.addColorStop(pos,'rgba(215,246,255,'+alpha+')')
+  }
+  c.fillStyle=sheen;c.fillRect(-w/2,0,w,h)
  })
  const big=paint(896,2048,(c,w,h)=>{
   const roseY=536,count=16
@@ -823,30 +856,71 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
  const archPath=new T.QuadraticBezierCurve3(new T.Vector3(-.47,-.56,0),new T.Vector3(-.47,-.19,0),new T.Vector3(0,-.022,0))
  const half=own(new T.TubeGeometry(archPath,10,.017,4,false))
  const ring=own(new T.TorusGeometry(1,.044,6,44))
+ // Cut the arch into tapered stones along the same curve as the glazing.
+ // Centre the extrusion so mirroring a half also mirrors its bevels.
+ const stones=[]
+ for(let j=0;j<8;j++){
+  const piece=new T.Shape()
+  for(const [t,edge] of [[j+.04,0],[j+.96,0],[j+.96,1],[j+.04,1]]){
+   const p=archPath.getPoint(t/8)
+   const x=p.x*(1+edge*.16),y=p.y+edge*.069*t/8
+   if(t===j+.04&&!edge)piece.moveTo(x,y)
+   else piece.lineTo(x,y)
+  }
+  piece.closePath();stones.push(piece)
+ }
+ const arch=own(new T.ExtrudeGeometry(stones,{depth:.09,bevelSegments:1,bevelThickness:.006,bevelSize:.003}).translate(0,0,-.045))
+ const tracery=new T.CurvePath()
+ const point=(x,y)=>new T.Vector3(x/448,-y/512,0)
+ tracery.add(new T.QuadraticBezierCurve3(point(13,239),point(13,183),point(102,134)))
+ tracery.add(new T.QuadraticBezierCurve3(point(102,134),point(188,186),point(188,239)))
+ const trellis=own(new T.TubeGeometry(tracery,12,.012,5,false))
+ const indexArch=own(new T.TubeGeometry(new T.QuadraticBezierCurve3(
+  new T.Vector3(-1,-2,0),new T.Vector3(-1,-.78,0),new T.Vector3()),10,.062,6,false))
  // Unit-width frames, grouped by wall to batch their mouldings together.
  function lancet(x,top,w,h,map,y,petals){
   const mat=print(mount,map,w,h,x,top-h/2,0).material
   mat.alphaTest=.4
   if(!outer)mat.color=tint
   if(map===pane){
-   // Small windows share the painted tracery, with real recessed sills,
-   // splayed jambs and an arch in front of the glass.
-   const bottom=top-h,length=h-.56*w
-   box(0x151828,x,top-h/2,-.062,w+.09,h+.08,.08)
+   const bottom=top-h,length=h-.56*w,shaft=h*(1-239/512)
+   const surround=outer?ivory:0x94603f,depth=outer?.42:.28
+   if(!outer)box(ink,x,top-h/2,-.062,w+.09,h+.08,.08)
    for(const s of [-1,1]){
-    shape(half,outer?ivory:gold,x,top,.047,w,w,w,0,s<0?0:pi)
-    box(bronze,x+s*w*.5,bottom+length/2,.089,.05,length,.22,0,s*.13)
-    box(gold,x+s*w*.464,bottom+length/2,.046,.023,length,.035)
-    box(gold,x+s*w*.513,bottom+length/2,.203,.026,length,.033)
-    box(gold,x+s*w*.50,bottom+length,.119,.099,.066,.23)
+    const a=s<0?0:pi,jamb=x+s*.51*w
+    shape(arch,surround,x,top,depth/2,w,w,depth/.102,0,a)
+    shape(half,bronze,x,top,depth*.42,w,w,depth*10,0,a)
+    shape(half,gold,x,top,depth,w,w,1.7,0,a)
+    box(surround,jamb,bottom+length/2,depth/2,.185,length,depth)
+    cyl(outer?0x8290a1:oak,jamb,bottom+length/2,depth,.141,length,.141)
+    box(gold,x+s*w*.47,bottom+length/2,depth,.028,length,.046)
+    for(const h of [bottom+.13,bottom+length]){
+     box(surround,jamb,h,depth*.6,.29,.142,depth+.09)
+     box(gold,jamb,h+.067,depth*.6,.313,.036,depth+.115)
+    }
+    shape(trellis,bronze,x,top,.072,w,h,5,0,s>0?0:pi)
+    for(const k of [13,188])box(bronze,x+s*w*k/448,bottom+shaft/2,.065,.051,shaft,.108)
+    for(const line of [272,418]){
+     const yy=top-h*line/512
+     box(ink,x+s*w*.223,yy,.043,w*.409,.043,.068)
+     box(gold,x+s*w*102/448,yy,.097,.124,.124,.048,0,0,pi/4)
+     shape(ball,0x315586,x+s*w*102/448,yy,.13,.08,.08,.056)
+    }
    }
+   const star=top-h*117/512
+   shape(ring,bronze,x,star,.074,.322,.322,1.35)
+   shape(band,gold,x,star,.13,.292,.292,1.9)
+   box(oak,x,(star-.31+bottom)/2,.081,.106,star-.31-bottom,.143)
+   cyl(gold,x,(star-.31+bottom)/2,.158,.034,star-.31-bottom,.034)
    box(bronze,x,bottom,.12,w+.11,.134,.47)
    box(gold,x,bottom+.06,.339,w+.12,.029,.052)
-   shape(ball,gold,x,top+.006,.075,.082,.103,.075)
+   box(surround,x,top+.018,depth*.65,.203,.235,depth)
+   box(gold,x,top+.018,depth*1.17,.106,.106,.057,0,0,pi/4)
    return
   }
   const center=top-y*w,r=w*.345
   for(const s of [-1,1]){
+   shape(arch,outer?ivory:oak,x,top,.11,w,w,2.4,0,s<0?0:pi)
    for(const [tint,k,depth] of [[slate,1.1,.035],[ivory,1.04,.078],[bronze,1,.124],[gold,.97,.149]]){
     shape(half,tint,x,top,.01+depth,w*k,w*k,w*k,0,s<0?0:pi)
     const height=h-.56*w*k
@@ -869,18 +943,49 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
   const bottom=top-h
   box(ivory,x,bottom,.12,w+.3,.17,.4)
   box(gold,x,bottom+.11,.23,w+.4,.045,.33)
-  for(const sign of [-1,1]){
-   const len=center-r-bottom
-   cyl(bronze,x+sign*w*.144,bottom+len/2,.055,.068,len,.068)
+  // Three pointed lights beneath the index wheel follow the leaded pattern.
+  for(let j=-1;j<=1;j++){
+   const u=x+w*.286*j,a=w*.126,crown=center-w*.34*(j===0?1.04:.61)
+   const length=crown-2*a-bottom
+   for(const s of [-1,1]){
+    shape(indexArch,bronze,u,crown,.113,a,a,1.32,0,s<0?0:pi)
+    cyl(bronze,u+s*a,bottom+length/2,.113,.073,length,.12)
+    for(const yy of [bottom+.2,crown-2*a])cyl(gold,u+s*a,yy,.113,.128,.115,.155)
+   }
+   box(gold,u,crown,.13,.129,.129,.167,0,0,pi/4)
   }
   box(gold,x,top-.05,.18,.18,.18,.2,0,0,pi/4)
  }
  // Each solid panel is shallow enough to leave the walking aisle clear.
  // The gilt rails line up with the dado, sill and balcony beams.
  const trim=outer?ivory:0x855637,oak=0x432b28,ink=0x132033
+ // Stagger the bed joints between bays. The stone faces step forward
+ // slightly, leaving the dark backing visible only in the mortar joints.
+ function masonry(x,w,y,lights){
+  const shades=[0x3a516d,0x354961,0x425771,0x374c67,0x3d5269]
+  for(let row=0;row<8;row++){
+   const height=(rise-.44)/8,cy=y+.22+(row+.5)*height
+   const crown=Math.max(0,cy-y-height/2-windowSize.sill-windowSize.height+.56*windowSize.width)
+   const radius=windowSize.width*.5*Math.sqrt(Math.max(0,1-(crown/1.48)**2))
+   let start=x-w/2
+   for(const opening of [...lights,Infinity]){
+    const end=Math.min(opening-radius,x+w/2)
+    const count=Math.max(1,Math.round((end-start)/1.05))
+    const step=(end-start)/count
+    for(let i=0;i<count&&step>.06;i++){
+     const left=i===0?start:start+(i+(row%2?-.24:.24))*step
+     const right=i===count-1?end:start+(i+1+(row%2?-.24:.24))*step
+     const k=(row*7+i+Math.round(Math.abs(start)*11))%shades.length
+     box(shades[k],(left+right)/2,cy,.033,right-left-.018,height-.02,.17+.014*k)
+    }
+    start=Math.max(start,opening+radius)
+    if(start>=x+w/2)break
+   }
+  }
+ }
  function field(x,y,w,sconce=false){
-  box(outer?0x202e42:oak,x,y,.033,w,3.33,.083)
-  box(outer?0x293a50:ink,x,y+.21,.086,w-.25,2.53,.04)
+  box(oak,x,y,.033,w,3.33,.083)
+  box(ink,x,y+.21,.086,w-.25,2.53,.04)
   for(const s of [-1,1]){
    box(trim,x+s*(w/2-.046),y,.107,.095,3.36,.158)
    box(bronze,x+s*(w/2-.196),y+.21,.119,.026,2.34,.027)
@@ -896,7 +1001,25 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
   }
  }
  function pier(x){
-  box(outer?0x283345:oak,x,7.97,.093,.62,15.88,.19)
+  if(outer){
+   // Stepped buttresses carry the projecting cornices down to the plinth.
+   for(let f=0;f<levels;f++){
+    const y=f*rise,d=.76-.074*f
+    box(0x53647c,x,y+rise/2,d/2,.72,rise,d)
+    box(ink,x,y+1.98,d,.45,2.93,.075)
+    for(const s of [-1,1]){
+     cyl(ivory,x+s*.291,y+1.99,d,.147,3.12,.147)
+     box(bronze,x+s*.184,y+1.99,d+.047,.026,2.78,.044)
+    }
+    box(gold,x,y+2.37,d+.077,.203,.203,.095,0,0,pi/4)
+    box(0x53647c,x,y+2.37,d+.13,.12,.12,.043,0,0,pi/4)
+    for(const [h,w,t,col] of [[.25,.91,.39,0x778291],[.48,.84,.1,ivory],[3.47,.81,.12,gold],[3.62,.91,.22,ivory],[3.83,1.04,.19,0x74849c]]){
+     box(col,x,y+h,d*.55,w,t,d*1.12+.13)
+    }
+   }
+   return
+  }
+  box(oak,x,7.97,.093,.62,15.88,.19)
   for(let f=0;f<levels;f++){
    const y=f*rise
    cyl(ivory,x,y+1.95,.16,.4,3.68,.4)
@@ -926,19 +1049,33 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
   // straight across would cut the wheel and leadwork into strips.
   const stop=indexWindow.width/2+.17
   const ledges=rear?[-1,1].map(s=>[s*(wall+stop)/2,wall-stop]):runs
+  const lights=bay.panes.map(u=>orientation*u).sort((a,b)=>a-b)
   for(const [x,w] of ledges){
+   if(outer)for(let f=0;f<levels;f++)masonry(x,w,f*rise,lights)
    for(let i=0;i<=levels;i++){
     const y=i*rise
     box(outer?0x39475c:oak,x,y,.055,w,.31,.32)
     box(trim,x,y+.13,.137,w,.087,.28)
     box(gold,x,y-.131,.196,w,.042,.14)
+    if(outer){
+     box(0x728099,x,y-.06,.24,w,.155,.49)
+     box(gold,x,y+.032,.48,w,.036,.058)
+     if(i===levels||i===2){
+      const n=Math.floor(w/.53)
+      for(let j=0;j<n;j++)box(ivory,x+((j+.5)/n-.5)*w,y-.235,.286,.18,.195,.255)
+     }
+    }
     if(outer&&i%2===0){
      box(ivory,x,y+.225,.169,w,.14,.51)
      box(ink,x,y-.252,.13,w,.12,.46)
     }
    }
   }
-  for(const x of bay.piers)pier(x*orientation)
+  for(const x of bay.piers){
+   // The corner towers take the place of the end piers outside.
+   if(outer&&(side?x===back||x===entry:Math.abs(x)===wall))continue
+   pier(x*orientation)
+  }
   if(rear){
    lancet(0,indexWindow.top,indexWindow.width,indexWindow.height,big,536/896,16)
    for(const h of [0,levels*rise])box(trim,0,h,.065,stop*2,.32,.22)
@@ -947,6 +1084,14 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
    const {radius,y}=entranceRose
    const disc=new T.Mesh(own(new T.CircleGeometry(radius,72)),own(new T.MeshBasicMaterial({map:rose})))
    disc.position.set(0,y,outer ? .12 : .058);mount.add(disc)
+   const depth=outer?.295:.18
+   shape(ring,outer?ivory:oak,0,y,depth-.083,radius+.155,radius+.155,3.65)
+   for(let j=0;j<24;j++){
+    const a=tau*j/24
+    shape(ball,gold,Math.sin(a)*(radius+.155),y+Math.cos(a)*(radius+.155),depth+.08,.108,.108,.096)
+    box(bronze,.55*radius*Math.sin(a),y+.55*radius*Math.cos(a),depth,.045,.91*radius,.078,0,0,-a)
+   }
+   shape(ring,gold,0,y,depth+.045,radius*.29,radius*.29,1)
    for(const r of [radius,radius+.12,radius+.27])shape(band,gold,0,y,outer ? .23 : .112,r,r,3)
    if(!outer){
     disc.material.color=tint
@@ -964,21 +1109,24 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
     if(outer&&f){
      box(ink,x,y+sill-.19,.363,width+.21,.13,.591)
      box(gold,x,y+sill+.37,.579,width+.18,.058,.09)
+     for(const s of [-1,1]){
+      box(ivory,x+s*1.34,y+sill+.093,.586,.118,.62,.15)
+      shape(ball,gold,x+s*1.34,y+sill+.455,.586,.157,.172,.157)
+      box(0x81909f,x+s*1.03,y+sill-.306,.356,.229,.291,.456,-.36)
+     }
      for(let i=-5;i<=5;i++)box(ivory,x+i*.254,y+sill+.106,.575,.057,.52,.058)
     }
    }
    for(const u of bay.panels){
-    if(front&&(outer||f===0))continue
+    if(outer||front&&f===0)continue
     if(side){
      field(orientation*(u-.942),y+1.94,1.1)
      field(orientation*(u+.942),y+1.94,1.1)
-     if(!outer){
-      box(gold,orientation*u,y+1.84,.424,.14,.086,.244)
-      cyl(0xffe6ab,orientation*u,y+2.11,.497,.132,.414,.132)
-      for(const h of [1.86,2.35])cyl(gold,orientation*u,y+h,.497,.197,.075,.197)
-      flare(effects,side*(wall-.7),y+2.11,u,1.44)
-     }
-    }else field(u,y+1.94,rear&&Math.abs(u)>7?1.86:3.24,rear&&!outer)
+     box(gold,orientation*u,y+1.84,.424,.14,.086,.244)
+     cyl(0xffe6ab,orientation*u,y+2.11,.497,.132,.414,.132)
+     for(const h of [1.86,2.35])cyl(gold,orientation*u,y+h,.497,.197,.075,.197)
+     flare(effects,side*(wall-.7),y+2.11,u,1.44)
+    }else field(u,y+1.94,rear&&Math.abs(u)>7?1.86:3.24,rear)
    }
   }
   flush(mount)
