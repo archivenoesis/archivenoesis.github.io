@@ -1,4 +1,6 @@
 import * as T from './vendor/three.module.min.js'
+import {perTier,caseSize,tierFor} from './shelves.js'
+export {caseSize}
 import {atmosphere,daylight,lampField} from './daylight.js'
 import {nightSky,fixedStars,lunarSurface,domeChart,globeSurface} from './firmament.js'
 import {hallFinishes,compass,meridian,pediment,porchFloor,bindingStamp} from './inlay.js'
@@ -7,8 +9,6 @@ import {bays,savedBay,floorStart,caseFace,levelAt,galleries,eye,rise,rows,floors
  orrery} from './levels.js'
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
 const tau=2*pi
-const perTier=9
-export const caseSize=perTier*3
 const palette=['#243e62','#14524e','#752e41','#503561','#754028','#253451','#40512c','#59253e','#385366','#88512d']
 const paperFont='"Palatino Linotype","Book Antiqua",Palatino,"Iowan Old Style",serif'
 // Finishing the hash mixes sequential repository names across the palette.
@@ -29,7 +29,7 @@ export function shelfLayout(books){
  let edge=left
  return books.map((book,i)=>{
   if(i%perTier===0)edge=left
-  const style=bindingFor(book),tier=books.length<=perTier?1:2-Math.floor(i/perTier)
+  const style=bindingFor(book),tier=tierFor(i,books.length)
   const x=edge+style.thickness/2,y=.246+.865*tier+style.height/2
   edge+=style.thickness+gap
   return {...style,x,y}

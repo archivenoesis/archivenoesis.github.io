@@ -27,6 +27,15 @@ textarea{resize:vertical}
 #find,#searchArt{margin-top:14px}
 label{display:grid;gap:6px;font-weight:bold;font-size:.88rem;color:#394862;margin:16px 0}
 .pair label{flex:1;min-width:110px;margin:0}
+.identity label+label{flex:2;min-width:180px}
+#editor select{height:auto;field-sizing:fixed;text-overflow:ellipsis}
+.catalog-location{background:#f5f8ff;border:1px solid var(--line);border-radius:12px;margin:16px 0;padding:10px 14px 14px;overflow-wrap:anywhere}
+.catalog-location label{margin:0;min-width:0;grid-template-columns:minmax(0,1fr)}
+#newCategory{padding:6px 0;color:var(--blue);font-size:.88rem;min-height:36px;border:none;background:none}
+#newCategory:hover{text-decoration:underline}
+#shelfControl label{margin:14px 0 9px}
+#placement{display:block;color:#23439e;font-size:.9rem;line-height:1.45}
+.catalog-location p{margin:5px 0 0;font-size:.86rem;line-height:1.42;color:var(--muted)}
 .checks{justify-content:start;gap:20px}
 .checks label{display:flex;align-items:center}
 input[type=checkbox]{height:18px;width:18px;accent-color:var(--blue)}

@@ -1,3 +1,5 @@
+import {reserveShelf} from '../dist/shelves.js'
+
 const api='https://api.github.com', repo='/repos/archivenoesis/archivenoesis.github.io'
 const site='dist/', file=site+'library.json'
 const enc=new TextEncoder(),dec=new TextDecoder()
@@ -44,12 +46,12 @@ async function github(env,path,body,optional=false){
 }
 export function validate(entries){
  if(!Array.isArray(entries)||entries.length>3000)fail(400,'Invalid catalog size.')
- const seen=new Set()
+ const seen=new Set(),reserved=new Map()
  for(const e of entries){
   if(!e||typeof e.id!=='string'||! /^(repo:[a-z0-9._-]{1,100}|link:[a-f0-9-]{36})$/.test(e.id)||seen.has(e.id))fail(400,'Invalid or repeated entry.')
   seen.add(e.id)
   for(const [k,v] of Object.entries(e)){
-   if(k==='id')continue
+   if(k==='id'||k==='shelf')continue
    if(['title','description','field','code','art','url','badge'].includes(k)){
     const max={title:160,description:2000,field:90,code:40,art:100,url:2048,badge:10}[k]
     if(typeof v!=='string'||v.length>max||(!v.trim()&&k!=='description'&&k!=='badge'))fail(400,'Invalid '+k)
@@ -63,6 +65,8 @@ export function validate(entries){
    else if(!['featured','hidden'].includes(k)||typeof v!=='boolean')fail(400,'Invalid field.')
   }
   if(e.id.startsWith('link:')&&['title','url','field','code','art'].some(k=>!e[k]))fail(400,'Missing link details.')
+  const problem=reserveShelf(reserved,e)
+  if(problem)fail(400,problem)
  }
  const bytes=enc.encode(JSON.stringify({entries},null,2)+'\n')
  if(bytes.length>900000)fail(413,'Catalog exceeds 900 KB. Shorten descriptions or remove overrides.')

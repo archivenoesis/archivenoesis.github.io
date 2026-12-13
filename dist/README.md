@@ -28,7 +28,7 @@ Inside the hall, hold R or drag upward to see the constellations around the sun 
 
 Choose a number on the Directory map or a discipline in the list to face side A. Choose B to visit the reverse. The directory keeps empty disciplines and unassigned cases visible. On smaller screens, expand Floor plan to see the map. The bookmark symbol takes you to the Saved case by the doors. The wall by the entrance shows the first floor with discipline names.
 
-Full shelves each discipline alphabetically by title, with numbers in natural order. Saved books follow the same rule. Short collections start on the left at eye level. Longer ones fill from left to right, top to bottom. Each book keeps its binding color, height and thickness when saved, moved or reordered. The hall uses a Palatino-style system serif with local fallbacks and requires no downloaded fonts.
+Full sorts books within each case alphabetically by title, with numbers in natural order. The owner can reserve a numbered case for a subject. Automatic books from its category fill available places there first. Saved books stay in their own alphabetical collection. Short collections start on the left at eye level. Longer ones fill from left to right, top to bottom. Each book keeps its binding color, height and thickness when saved, moved or reordered. The hall uses a Palatino-style system serif with local fallbacks and requires no downloaded fonts.
 
 Full requires WebGL 2. Publish hall.js, architecture.js, levels.js, daylight.js, firmament.js, craft.js, inlay.js, celestial.svg and vendor/ alongside the existing site. The two minified ES modules in vendor/ come from the npm package three@0.180.0, build/three.module.min.js and build/three.core.min.js. Keep the MIT notice in vendor/three-LICENSE.txt. All architecture and decorative textures are generated locally. Book artwork uses the existing catalog. No additional production build step or external renderer host is required.
 
@@ -61,4 +61,6 @@ Place a square WebP in art using a unique lowercase filename such as coral.webp.
 
 ## Owner dashboard
 
-The dashboard uses a separate Cloudflare Worker. See SETUP.md in the owner project for OAuth configuration. Keep the live library.json, config.js and covers directory when updating. The public catalog and cover history are readable by anyone. Edits change the landing-page cards only.
+The dashboard uses a separate Cloudflare Worker. See SETUP.md in the owner project for OAuth configuration. Keep the live library.json, config.js and covers directory when updating. The public catalog and cover history are readable by anyone.
+
+Choose a subject and use **Category** or **+ New category** to group it in Lite and Full. For a GitHub subject, **3D bookshelf** previews the exact room, floor, case, side and row. Choose **Automatic** to release a fixed placement. Select **Apply to draft**, then **Publish changes**. Run `node test-owner.mjs` from the project root to test the dashboard against simulated sessions.

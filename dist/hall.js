@@ -1,40 +1,16 @@
 import * as T from './vendor/three.module.min.js'
-import {architecture,caseSize,shelfLayout,bindingFor,drawFloorGuide} from './architecture.js'
+import {architecture,shelfLayout,bindingFor,drawFloorGuide} from './architecture.js'
+import {byTitle,caseSize,planShelves} from './shelves.js'
 import {bays,savedBay,levels,floorStart,caseFace,landing,eye,levelAt,walkHeight} from './levels.js'
 import {skyClock} from './daylight.js'
 
-const alphabet=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
-const byTitle=(a,b)=>alphabet.compare(a.title,b.title)||alphabet.compare(a.code,b.code)||a.id.localeCompare(b.id)
 function bookcase(books,properties){
  return {...properties,books,layout:shelfLayout(books)}
 }
 function sectionsFor(books){
- const fields=new Map()
- for(const book of books){
-  if(!book.source)continue
-  if(!fields.has(book.field))fields.set(book.field,[])
-  fields.get(book.field).push(book)
- }
- const sections=[],capacity=caseSize*2
- function pair(label,items){
-  const bay=bays[sections.length%bays.length]
-  sections.push({label,books:items,number:sections.length+1,stair:!!bay[4],
-   sides:[0,1].map(i=>bookcase(items.slice(i*caseSize,(i+1)*caseSize)))})
- }
- for(const field of [...fields.keys()].sort(alphabet.compare)){
-  const items=fields.get(field).sort(byTitle)
-  for(let i=0;i<items.length;i+=capacity){
-   const label=field+(items.length>capacity?' · '+(i/capacity+1):'')
-   pair(label,items.slice(i,i+capacity))
-  }
- }
- // Retain the named disciplines in the directory even when no repository
- // is assigned. Independent links are still listed and opened separately.
- const names=new Set([...books.map(b=>b.field),...assets.map(a=>a.field)])
- for(const name of [...names].sort(alphabet.compare)){
-  if(name&&name!=='Original collection'&&!fields.has(name))pair(name,[])
- }
- while(!sections.length||sections.length%bays.length)pair('Unassigned',[])
+ const sections=planShelves(books,assets)
+ for(const section of sections)
+  section.sides=[0,1].map(i=>bookcase(section.books.slice(i*caseSize,(i+1)*caseSize)))
  return sections
 }
 

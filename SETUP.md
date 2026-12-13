@@ -101,8 +101,17 @@ const ownerURL = 'https://archivenoesis-owner.YOUR-SUBDOMAIN.workers.dev'
 1. Select an existing course and change its description. Check the live card preview. Use **Test destination** to check the HTTPS link.
 2. Select **Apply to draft**. Repeat for any other cards. Draft edits are in memory until you publish. Reloading or leaving discards unpublished changes.
 3. Click **Publish changes** and confirm. Check that a commit appeared on main in the landing-page repository. Wait for the Pages build, then reload the public library in another browser.
-4. Try **+ Add link** to add an independent HTTPS resource with its own title, code, discipline and cover. Set a custom destination on a discovered course to change where its main card opens. Its separate Source link still leads to the repo.
+4. Try **+ Add link** to add an independent HTTPS resource with its own title, code, category and cover. Set a custom destination on a discovered course to change where its main card opens. Its separate Source link still leads to the repo.
 5. Use **History** to load one of the last 30 catalog commits as a draft. Review and publish it to restore those overrides. This does not roll back source files, uploaded images, or GitHub repository discovery.
+
+## Choose a category and 3D bookshelf
+
+1. Open a subject and choose **Category** or select **+ New category** and enter a name. Select **Apply to draft** to make that name available to other subjects. A custom category stays in the menu while a subject or link uses it.
+2. For a GitHub subject, leave **3D bookshelf** on **Automatic** or choose a numbered case under a room and floor. Check the location below the menu. For example, **29A** means case 29, side A. The side, row and position follow title order and can change when books are added.
+3. Each case holds one category and up to 54 books. Choosing a case reserves a place for this subject. Automatic books in that category fill available places there first. Other automatic categories can move. To move a book to a case reserved by a different category, release the existing assignments there first by choosing **Automatic** and applying each edit.
+4. Select **Apply to draft**, then **Publish changes**. Check the category filter in Lite and the numbered case in the Full directory. Independent links use categories and appear in the directory and search without a physical bookshelf.
+
+When installing this editor update, publish the updated public site and redeploy the owner Worker. Both need the shared `dist/shelves.js` module. Ordinary category and shelf edits then use the existing catalog publishing flow.
 
 ## Editing rules and limits
 

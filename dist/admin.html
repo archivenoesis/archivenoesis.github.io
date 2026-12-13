@@ -32,9 +32,18 @@
 <form id="editor">
 <div class="actions"><h2 id="editing">Edit subject</h2><button type="button" id="reset">Reset</button></div>
 <p id="origin"></p>
-<div class="pair"><label>Course code<input required maxlength="40" id="code"></label><label>Discipline<input list="disciplines" required maxlength="90" id="field"></label></div>
-<datalist id="disciplines"></datalist>
-<label>Title<input required id="title" maxlength="160"></label>
+<div class="pair identity"><label>Course code<input required maxlength="40" id="code"></label><label>Title<input required id="title" maxlength="160"></label></div>
+<div class="catalog-location">
+<div class="actions"><label for="field" id="categoryLabel">Category</label><button type="button" id="newCategory">+ New category</button></div>
+<select id="field" required></select>
+<input id="categoryName" hidden maxlength="90" placeholder="Enter a category name" aria-describedby="categoryHelp">
+<p id="categoryHelp" hidden>Apply to draft to use this name on other subjects.</p>
+<div id="shelfControl">
+<label>3D bookshelf<select id="shelf" aria-describedby="placement shelfHint"></select></label>
+<strong id="placement" role="status"></strong>
+</div>
+<p id="shelfHint"></p>
+</div>
 <label>Description<textarea id="description" rows="4" maxlength="2000"></textarea></label>
 <label>Destination URL<input required type="url" pattern="https://.+" maxlength="2048" id="url" placeholder="https://"></label>
 <div class="pair"><label>Display order<input type="number" id="order" min="0" max="99999" required></label><label>Status<select id="badge"><option value="">Standard</option><option>New</option><option>Updated</option></select></label></div>
@@ -52,4 +61,4 @@
 </section>
 </main>
 <dialog id="modal"><div class="actions"><h2 id="modalTitle"></h2><button id="close">Close</button></div><input id="searchArt" type="search" placeholder="Search by subject or cover name" aria-label="Search covers"><div id="choices"></div></dialog>
-<script src="config.js"></script><script src="subjects.js"></script><script src="model.js"></script><script src="admin.js"></script></body></html>
+<script src="config.js"></script><script src="subjects.js"></script><script src="model.js"></script><script type="module" src="admin.js"></script></body></html>

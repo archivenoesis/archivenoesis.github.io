@@ -35,7 +35,7 @@ globalThis.fetch=async(url,init)=>{
   const payload=JSON.parse(init.body)
   if(payload.sha!=='a'.repeat(40))return new Response(null,{status:409})
   assert.equal(payload.branch,'main')
-  assert.equal(JSON.parse(Buffer.from(payload.content,'base64')).entries[0].description,'Optics ✦')
+  assert.deepEqual(JSON.parse(Buffer.from(payload.content,'base64')).entries,body.entries)
   writes++;return Response.json({content:{sha:'b'.repeat(40)}})
  }
  return Response.json({sha:'a'.repeat(40),content:btoa('{"entries":[]}')})
@@ -59,7 +59,7 @@ assert.equal((await run('/api/catalog',cookie)).status,502)
 redirected=false
 assert.equal((await run('/api/catalog',cookie+'x')).status,401)
 const before=await (await run('/api/catalog',cookie)).json()
-const body={...before,entries:[{id:'repo:phy081',description:'Optics ✦',hidden:true}]}
+const body={...before,entries:[{id:'repo:phy081',description:'Optics ✦',field:'Optics',shelf:29,hidden:true}]}
 assert.equal((await run('/api/catalog',cookie,body)).status,403)
 assert.equal((await run('/api/catalog',cookie,body,session.csrf,'https://example.org')).status,403)
 assert.equal((await run('/api/catalog',cookie,body,session.csrf)).status,200)
@@ -67,6 +67,16 @@ assert.equal((await run('/api/catalog',cookie,{...body,sha:'b'.repeat(40)},sessi
 assert.equal(writes,1)
 assert.throws(()=>validate([{id:'repo:x',url:'javascript:alert(1)'}]))
 assert.throws(()=>validate([{id:'repo:x',art:'../invalid'}]))
+const pinned={id:'repo:x',field:'Optics',shelf:29}
+for(const shelf of [0,-1,3.5,'2',null,3001])assert.throws(()=>validate([{...pinned,shelf}]))
+assert.throws(()=>validate([{id:'repo:x',shelf:1}]))
+assert.throws(()=>validate([{...pinned,id:'link:'+'a'.repeat(36),title:'Study',code:'ST',art:'library',url:'https://example.org/'}]))
+const conflict={...pinned,id:'repo:y',field:'Literature'}
+assert.throws(()=>validate([pinned,conflict]))
+validate([pinned,{...conflict,hidden:true}])
+const full=Array.from({length:54},(_,i)=>({...pinned,id:'repo:book'+i}))
+validate(full)
+assert.throws(()=>validate([...full,pinned]))
 assert.deepEqual((await (await run('/api/history',cookie)).json()).map(c=>c.sha),['a'.repeat(40),'c'.repeat(40)])
 assert.equal((await (await run('/api/catalog?ref='+'c'.repeat(40),cookie)).json()).sha,'c'.repeat(40))
 assert.equal((await run('/api/catalog?ref='+'a'.repeat(40),cookie)).status,200)
