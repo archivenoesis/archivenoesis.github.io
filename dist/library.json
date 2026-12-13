@@ -2,7 +2,8 @@
   "entries": [
     {
       "id": "repo:scholardraft",
-      "code": "Template"
+      "code": "Template",
+      "field": "Tools"
     }
   ]
 }
