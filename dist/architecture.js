@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js'
 import {atmosphere,daylight,lampField} from './daylight.js'
 import {nightSky,fixedStars,lunarSurface,domeChart,globeSurface} from './firmament.js'
 import {hallFinishes,compass,meridian,pediment,porchFloor,bindingStamp} from './inlay.js'
-import {causeway,loosePages,observatory,innerRoof,clerestory,libraryGlass,boughs,atlasDesk,gardenBorders} from './craft.js'
+import {causeway,loosePages,gableClock,observatory,innerRoof,clerestory,libraryGlass,boughs,atlasDesk,gardenBorders} from './craft.js'
 import {bays,savedBay,floorStart,caseFace,levelAt,galleries,eye,rise,rows,floors,columns,turrets,back,front,wall,
  orrery} from './levels.js'
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
@@ -1013,7 +1013,8 @@ export function architecture(scene,renderer,wake){
    diffuseColor.rgb=mix(diffuseColor.rgb*.87,glow,lampPower);
   `)
  }
- observatory({own,outside,paint,weather,shape,box,cyl,ball,band,rock,dome,spire,stone,gold,blue,grain,flush,warm})
+ const clockwork=gableClock(own,paint)
+ observatory({own,outside,paint,weather,shape,box,cyl,ball,band,rock,dome,spire,stone,gold,blue,grain,flush,warm,clockwork})
  for(let i=-14;i<=14;i++){
   const x=i*1.26,z=back-2.43-rand()*1.36
   cypress(x,-.42,z,2+rand()*4)
@@ -1143,7 +1144,7 @@ export function architecture(scene,renderer,wake){
   finishes.shade=own(new T.LatheGeometry([[.25,0],[.246,.055],[.196,.167],[.144,.215],[.051,.26]]
    .map(([r,y])=>new T.Vector2(r,y)),12))
   galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang,finishes})
-  innerRoof({room,own,paint,chart:domeChart(paint,stars),moonFace,shape,box,band,ball,wood,gold,flare,effects,glow})
+  innerRoof({room,own,paint,chart:domeChart(paint,stars),moonFace,shape,box,cyl,band,ball,wood,gold,flare,effects,glow,clockwork})
   // Repeat the entrance's sunrise engraving on the lintel inside.
   print(room,fan,5.32,2.66,0,8.64,8.89,pi)
   for(const r of [2.6,2.71])shape(fret,gold,0,7.32,8.81,r,r,.77)
@@ -1772,6 +1773,7 @@ export function architecture(scene,renderer,wake){
  const illuminate=daylight({renderer,scene,sky:heavensSphere.material,sun,ambient,skyMist,spray,
   water:falls.uniforms.tint.value,lanterns,porch,windows,ornaments,tracks:[wire,inlay],lampPower})
  function animate(time,camera,active,dt,decorative,reduced,orbiting,clock){
+  clockwork.update(clock.localSeconds,reduced)
   const z=orbiting?50:camera.position.z
   hallVisible=z<22
   outside.visible=z>8.8

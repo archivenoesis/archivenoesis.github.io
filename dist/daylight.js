@@ -201,7 +201,7 @@ export function skyClock(world,hud,on,wake,reduced,camera,frontElevation){
  handle.hidden=true
  const label=document.createElement('span')
  handle.append(label);world.append(handle,svg)
- const state={hour:0,x:.5,y:.1,radius:18,source:new T.Vector3()}
+ const state={hour:0,localSeconds:0,x:.5,y:.1,radius:18,source:new T.Vector3()}
  // At high zoom the roof can eclipse the disc. Leave a small grip on
  // the same arc without painting the actual sun over the foreground.
  const sight=new T.Ray(),roof=new T.Box3(new T.Vector3(-7.7,0,-10),new T.Vector3(7.7,18,10))
@@ -257,7 +257,9 @@ export function skyClock(world,hud,on,wake,reduced,camera,frontElevation){
  function sample(now,ready,orbiting){
   const visible=ready&&orbiting
   const date=new Date()
-  const local=date.getHours()+date.getMinutes()/60+date.getSeconds()/3600
+  // The gable clocks keep device time even when the sky is being previewed.
+  state.localSeconds=date.getHours()*3600+date.getMinutes()*60+date.getSeconds()
+  const local=state.localSeconds/3600
   if(preview!==null&&released!==null){
    const elapsed=now-released-hold
    if(elapsed>=(reduced.matches?0:restore))preview=released=null

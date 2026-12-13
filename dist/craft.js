@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-import {compass,libraryGable} from './inlay.js'
+import {compass,libraryGable,clockDial} from './inlay.js'
 import {front as entry,back,wall,rise,levels,elevations,windowSize,indexWindow,entranceRose,turrets} from './levels.js'
 const pi=Math.PI,tau=pi*2
 
@@ -402,7 +402,50 @@ export function loosePages({outside,own,paint}){
 // copper shell and the rear pitch, inset by the thickness of the frame.
 const roofProfile={
  centerZ:2,spring:16.92,radius:7.37,height:4.37,
- eave:16.46,run:7.96,rise:3.18,clockY:17.62,hands:[[-1,126],[1.04,193]]
+ eave:16.46,run:7.96,rise:3.18,clockY:17.62
+}
+
+// Both faces use the same dial and turn clockwise in their own local axes.
+// Only the three pointers move. The enamel never needs repainting.
+export function gableClock(own,paint){
+ const dial=paint(512,512,clockDial),disc=own(new T.CircleGeometry(1,64))
+ const pointer=new T.Shape()
+ pointer.moveTo(0,1)
+ for(const [x,y] of [[-.5,.72],[-.27,.52],[-.27,0],[-.44,-.14],[0,-.23],[.44,-.14],[.27,0],[.27,.52],[.5,.72]])pointer.lineTo(x,y)
+ pointer.closePath()
+ const blade=own(new T.ShapeGeometry(pointer)),metal=own(new T.MeshBasicMaterial())
+ const hands=[],matrix=new T.Matrix4(),scale=new T.Vector3()
+ // Seconds per revolution, width and reach in dial radii, enamel color.
+ const sizes=[[43200,.116,.56,0xffc35b],[3600,.076,.85,0xfff6d5],[60,.026,.93,0xff6843]]
+ let last=-1,quiet=false
+ function mount(parent,z,radius,reverse=false){
+  const face=new T.Mesh(disc,own(new T.MeshBasicMaterial({map:dial})))
+  face.position.set(0,roofProfile.clockY,z)
+  face.rotation.y=reverse?pi:0
+  face.scale.setScalar(radius)
+  const set=own(new T.InstancedMesh(blade,metal,3))
+  set.boundingSphere=new T.Sphere(new T.Vector3(),1)
+  sizes.forEach(([,,,color],i)=>set.setColorAt(i,new T.Color(color)))
+  face.add(set);parent.add(face);hands.push(set)
+  last=-1
+ }
+ function update(seconds,reduced){
+  // Reduced motion already wakes on the minute. Omit the ticking hand.
+  const tick=reduced?seconds-seconds%60:seconds
+  if(last===tick&&quiet===reduced)return
+  last=tick;quiet=reduced
+  for(const set of hands){
+   set.count=reduced?2:3
+   for(let i=0;i<set.count;i++){
+    const [period,width,length]=sizes[i]
+    matrix.makeRotationZ(-tau*(tick%period)/period).scale(scale.set(width,length,1))
+    matrix.setPosition(0,0,.012*(i+1))
+    set.setMatrixAt(i,matrix)
+   }
+   set.instanceMatrix.needsUpdate=true
+  }
+ }
+ return {mount,update}
 }
 
 // A pair of crossed, slightly bowed sprays breaks up the low-poly garden
@@ -464,7 +507,7 @@ export function gardenBorders({own,paint,outside,channel}){
 }
 
 // Oxidised sheet copper with staggered folded joints and rain streaks.
-export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,rock:rockGeometry,dome,spire,stone,gold,blue,grain,flush,warm}){
+export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,rock:rockGeometry,dome,spire,stone,gold,blue,grain,flush,warm,clockwork}){
  let state=2497
  const rnd=()=>((state=state*16807%2147483647)/2147483647)
  const copper=paint(1024,512,(c,w,h)=>{
@@ -576,21 +619,9 @@ export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,r
    }
   }
  }
- const dial=paint(512,512,(c,w,h)=>{
-  c.translate(w/2,h/2);c.fillStyle='#152437';c.fillRect(-256,-256,w,h)
-  c.strokeStyle='#ffce78';c.lineWidth=6
-  for(const r of [136,144,227,251]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke()}
-  c.font='bold 46px Georgia';c.textAlign='center';c.fillStyle='#fff1b6'
-  for(const hour of ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']){
-   c.fillText(hour,0,-168);c.fillRect(-4,-250,8,20)
-   c.beginPath();c.ellipse(0,69,14,58,0,0,tau);c.stroke();c.rotate(pi/6)
-  }
-  for(const [a,len] of roofProfile.hands){
-   c.save();c.rotate(a);c.fillRect(-10,-len,20,len+42);c.restore()
-  }
- })
- const clock=new T.Mesh(own(new T.CircleGeometry(1.12,64)),own(new T.MeshBasicMaterial({map:dial})))
- clock.rotation.y=pi;clock.position.set(0,roofProfile.clockY,rear-.27);outside.add(clock)
+ clockwork.mount(outside,rear-.27,1.12,true)
+ cyl(0x5c3d28,0,roofProfile.clockY,rear-.121,2.59,.268,2.59,pi/2)
+ shape(ball,lit,0,roofProfile.clockY,rear-.33,.129,.129,.071)
  for(const r of [1.14,1.23,1.3])shape(band,gold,0,roofProfile.clockY,rear-.29,r,r,5)
  // Stone path, coping and lamps around the rear gardens.
  for(const s of [-1,1]){
@@ -614,7 +645,7 @@ export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,r
  flush(outside)
 }
 
-export function innerRoof({room,own,paint,chart,moonFace,shape,box,band,ball,wood,gold,flare,effects,glow}){
+export function innerRoof({room,own,paint,chart,moonFace,shape,box,cyl,band,ball,wood,gold,flare,effects,glow,clockwork}){
  const {centerZ,spring,radius,height,eave,run,rise}=roofProfile
  const R=radius-.71,base=spring-.52,deck=eave-.51
  const join=centerZ-R-.2,front=entry-.02,half=7.05,lit=0xffe6ab
@@ -724,16 +755,15 @@ export function innerRoof({room,own,paint,chart,moonFace,shape,box,band,ball,woo
  gable.moveTo(-half,deck);gable.lineTo(-half,edge);gable.lineTo(0,ridge)
  gable.lineTo(half,edge);gable.lineTo(half,deck);gable.closePath()
  const end=own(new T.ShapeGeometry(gable))
- // Map the existing face directly so the decoration can't fight the wall
- // for depth. The other end retains its working clock and wooden braces.
+ // Map each engraving directly to its wall, inside the sloping rafters.
  const points=end.attributes.position
  for(let i=0;i<points.count;i++){
   end.attributes.uv.setXY(i,.5+points.getX(i)/(2*half),(points.getY(i)-deck)/(ridge-deck))
  }
- const engraving=paint(1536,336,(c,w,h)=>libraryGable(c,w,h,2*h*(ridge-edge)/(w*(ridge-deck))))
- const mural=own(new T.MeshBasicMaterial({map:engraving,side:T.DoubleSide}))
  for(const z of [back,join]){
-  const wall=new T.Mesh(end,z===join?mural:trim);wall.position.z=z;room.add(wall)
+  const engraving=paint(1536,336,(c,w,h)=>libraryGable(c,w,h,2*h*(ridge-edge)/(w*(ridge-deck)),z===back))
+  const mural=own(new T.MeshBasicMaterial({map:engraving,side:T.DoubleSide}))
+  const wall=new T.Mesh(end,mural);wall.position.z=z;room.add(wall)
  }
  const slant=half/Math.cos(angle)
  const tiles=Math.round(span/(slant*.6))
@@ -764,16 +794,14 @@ export function innerRoof({room,own,paint,chart,moonFace,shape,box,band,ball,woo
   box(gold,2.57*s,17,back+.1,.065,2.21,.1)
   box(wood,3.735*s,16.53,back+.12,2.56,.095,.11,0,0,s*.425)
  }
- const {clockY,hands}=roofProfile
- for(const r of [.61,.72])shape(band,gold,0,clockY,back+.15,r,r,3)
+ const {clockY}=roofProfile
+ clockwork.mount(room,back+.15,.91)
+ cyl(wood,0,clockY,back+.06,2.08,.148,2.08,pi/2)
+ shape(ball,lit,0,clockY,back+.20,.113,.113,.064)
+ for(const r of [.92,1.045])shape(band,gold,0,clockY,back+.15,r,r,3)
  for(let i=0;i<12;i++){
   const a=i*pi/6
-  shape(ball,lit,.665*Math.sin(a),clockY+.665*Math.cos(a),back+.17,.062,.062,.062)
- }
- // From inside, the same hands are seen from behind.
- for(const [a,len] of hands){
-  const offset=(len-42)*.0014
-  box(gold,-offset*Math.sin(a),clockY+offset*Math.cos(a),back+.16,.065,(len+42)*.0028,.084,0,0,a)
+  shape(ball,lit,.984*Math.sin(a),clockY+.984*Math.cos(a),back+.17,.057,.057,.057)
  }
 }
 

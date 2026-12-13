@@ -10,6 +10,8 @@ Lite includes the illustrated grid and text list. Full prepares the exterior, ha
 
 On a phone, turn the screen sideways for compact controls and a wider view. In supported browsers, tap the full-screen icon at the bottom right to request landscape. Tap again to exit. Portrait also works.
 
+The clock above the index window and its face overlooking the garden show your device’s local time. The gold hand marks the hour, the ivory hand marks the minutes and the red hand marks the seconds. Previewing another time in the sky leaves the clock on local time. With reduced motion, the clock shows just the hour and minute hands and updates each minute.
+
 The sky follows your device’s local time, with sunrise at 06:00 and sunset at 18:00. No location access is needed. The sun and moon stay in the same direction as you orbit. If you turn away, choose Face doors to find them again. Drag the sun or moon along its arc to preview another time. If the roof hides it, drag the clock grip. With the time control focused, arrow keys adjust by 30 minutes, Page Up and Page Down by three hours, and Home and End go to the start and end of the day. Escape restores local time immediately. Otherwise the preview holds for three seconds and eases back over twelve seconds. Reduced motion restores local time after the hold without a transition.
 
 The directory, search, saved subjects and book details work outside too. Choosing a shelf outside sets a destination for when you open the doors. Face doors clears it. Choose Go outside or walk back through the central doors to return to the island view.
@@ -42,7 +44,7 @@ The broken staircase uses one skinned mesh with rigid pieces and shared instance
 
 Evergreens use one generated texture for the side profile, canopy and individual branches. The texture is 512 × 512 on screens with a short side below 600 CSS pixels at load and 1024 × 1024 otherwise. Each tree uses 24 triangles for its permanent silhouette, including the canopy visible from above. A second instanced draw adds branches progressively as visible trees grow from about 70 to 135 pixels tall. Only the permanent shapes cast cached shadows, so zooming leaves the shadow map stable.
 
-The two outdoor orbits and six rings around the directory globe move on independent axes. The evergreens, static architectural details, clouds, lighting and book spines are grouped into shared draws. Full adjusts render resolution under load and slows ambient animation updates after four seconds without input. Rendering pauses behind dialogs and in hidden tabs. With reduced motion enabled, the rings stay still and the scene redraws on interaction, incoming artwork, outdoor minute changes and preview expiry.
+The two outdoor orbits and six rings around the directory globe move on independent axes. The evergreens, static architectural details, clouds, lighting and book spines are grouped into shared draws. Full adjusts render resolution under load and slows ambient animation updates after four seconds without input. Rendering pauses behind dialogs and in hidden tabs. With reduced motion enabled, the rings stay still and the scene redraws on interaction, incoming artwork, minute changes and preview expiry.
 
 ## Adding a subject
 

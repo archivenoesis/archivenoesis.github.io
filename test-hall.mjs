@@ -26,6 +26,51 @@ async function tab(options={},entries=[],repos){
  await page.waitForSelector('#collection')
  return {page,traffic,mode:m=>page.click('#mode input[value='+m+']')}
 }
+async function clockFaces(page){
+ await page.clock.setFixedTime(new Date(2026,11,12,15,30,45))
+ const result=await page.evaluate(async()=>{
+  const T=await import('./vendor/three.module.min.js')
+  const {gableClock}=await import('./craft.js')
+  const {skyClock}=await import('./daylight.js')
+  const world=document.createElement('div'),hud=document.createElement('div')
+  const sky=skyClock(world,hud,(node,event,fn)=>node.addEventListener(event,fn),()=>{},{matches:false},new T.PerspectiveCamera(),0)
+  sky.resize(1)
+  world.querySelector('#skyTime').dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}))
+  const {hour,localSeconds}=sky.sample(performance.now(),true,true)
+  sky.dispose()
+  const resources=[],own=value=>{resources.push(value);return value}
+  const clock=gableClock(own,()=>own(new T.Texture()))
+  const inside=new T.Group(),outside=new T.Group()
+  clock.mount(outside,-1,1,true)
+  clock.update(localSeconds,false)
+  clock.mount(inside,1,1)
+  function read(group){
+   group.updateMatrixWorld()
+   const hands=group.getObjectByProperty('isInstancedMesh',true)
+   return Array.from({length:hands.count},(_,i)=>{
+    const matrix=new T.Matrix4()
+    hands.getMatrixAt(i,matrix)
+    const v=new T.Vector3(0,1,0).transformDirection(matrix.premultiply(hands.matrixWorld))
+    // The two observers face opposite directions.
+    const angle=Math.atan2(group===outside?-v.x:v.x,v.y)*180/Math.PI
+    return Math.round((angle+360)%360*1000)/1000
+   })
+  }
+  clock.update(localSeconds,false)
+  const both=[read(inside),read(outside)]
+  clock.update(localSeconds,true)
+  const reduced=read(inside)
+  clock.update(0,false)
+  const midnight=read(outside)
+  resources.forEach(r=>r.dispose())
+  return {hour,both,reduced,midnight}
+ })
+ assert.equal(result.hour,0)
+ assert.deepEqual(result.both,[[105.375,184.5,270],[105.375,184.5,270]])
+ assert.deepEqual(result.reduced,[105,180])
+ assert.deepEqual(result.midnight,[0,0,0])
+ console.log('Both clock faces follow device time through sky previews, reduced motion and midnight')
+}
 // An isolated stand tests visibility and progressive branch detail
 // without relying on the particular trees that frame the doors.
 async function treeDetail(p){
@@ -338,6 +383,7 @@ try{
  console.log('Day, midnight and opposite night sky passed',midday,midnight,opposite)
  await p.click('#home');await p.waitForSelector('#doors')
  await sky.press('Escape')
+ await clockFaces(p)
  await p.clock.setFixedTime(new Date(2026,11,12,0))
  await p.focus('#doors');await p.keyboard.press('Enter')
  await p.waitForSelector('#outside')

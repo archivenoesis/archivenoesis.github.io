@@ -248,9 +248,82 @@ export function pediment(c,w,h){
  compass(c,0,-96,78,'#ffda8b','#925c2c')
 }
 
-// The gable at the junction of the lunar ceiling and the dome. Keep the
-// engraving inside the two sloping rafters and above the horizontal lintel.
-export function libraryGable(c,w,h,slope){
+// A single static enamel dial, seen from both the garden and the gallery.
+export function clockDial(c,w,h){
+ c.translate(w/2,h/2)
+ const blue=c.createRadialGradient(0,-45,0,0,0,256)
+ blue.addColorStop(0,'#163760');blue.addColorStop(.65,'#09152b');blue.addColorStop(1,'#142945')
+ c.fillStyle=blue;c.fillRect(-w/2,-h/2,w,h)
+ c.strokeStyle='#c08b48';c.lineWidth=3
+ for(const r of [148,156,216,247,253])circle(c,0,0,r)
+ c.save();c.strokeStyle='#325477';c.lineWidth=2
+ for(let i=0;i<12;i++){
+  c.rotate(pi/6)
+  c.beginPath();c.ellipse(0,83,18,60,0,0,tau);c.stroke()
+ }
+ c.restore()
+ c.font='bold 41px Georgia, serif';c.textAlign='center';c.textBaseline='middle'
+ const numerals=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']
+ for(let i=0;i<60;i++){
+  const a=i*tau/60
+  c.save();c.rotate(a)
+  c.fillStyle=i%5?'#d6aa65':'#fff1b1'
+  if(i%5)c.fillRect(-1.8,-242,3.6,11)
+  else c.fillRect(-5,-243,10,23)
+  c.restore()
+  if(i%5===0){
+   c.fillStyle='#ffe5a1'
+   c.fillText(numerals[i/5],186*Math.sin(a),-186*Math.cos(a)+2,76)
+  }
+ }
+}
+
+// Brass wheels flank the clock. The star trails fit between the timber
+// braces on the two outer panels, leaving the dial clear at the centre.
+function clockGable(c,gold,star){
+ function wheel(x,y,r,teeth){
+  c.save();c.translate(x,y);c.scale(r/60,r/60)
+  c.lineWidth=3;c.strokeStyle='#e6ba70'
+  const metal=c.createLinearGradient(0,-60,0,60)
+  metal.addColorStop(0,'#fff0ae');metal.addColorStop(.45,'#cb9347');metal.addColorStop(1,'#996033')
+  c.fillStyle=metal
+  for(let i=0;i<teeth;i++){
+   c.rotate(tau/teeth)
+   c.fillRect(-4,-60,8,12)
+  }
+  for(let i=0;i<8;i++){
+   c.rotate(pi/4)
+   c.fillRect(-3.5,9,7,36)
+  }
+  c.strokeStyle=metal;c.lineWidth=10;circle(c,0,0,46)
+  c.lineWidth=2;c.strokeStyle='#ffe1a0'
+  for(const d of [51,40,14,9])circle(c,0,0,d)
+  c.fillRect(-4,-4,8,8);c.restore()
+ }
+ c.fillStyle='#09172e';c.beginPath();c.arc(0,152,114,0,tau);c.fill()
+ c.strokeStyle=gold;c.lineWidth=3
+ for(const r of [103,114,120])circle(c,0,152,r)
+ c.beginPath();c.moveTo(0,272);c.lineTo(0,307);c.stroke()
+ star(0,292,17)
+ for(const s of [-1,1]){
+  c.save();c.scale(s,1)
+  for(const i of [0,9]){
+   c.beginPath();c.moveTo(50,297+i);c.quadraticCurveTo(215,318+i,259,213+i);c.stroke()
+   c.beginPath();c.moveTo(307,289+i);c.bezierCurveTo(386,303+i,458,232+i,593,294+i);c.stroke()
+  }
+  wheel(179,204,59,24);wheel(119,262,31,12)
+  star(250,175,17);star(231,279,14)
+  for(const x of [268,292]){
+   c.beginPath();c.moveTo(x,158+x*.06);c.lineTo(x,307);c.stroke()
+  }
+  compass(c,348,218,34,'#ebc984','#956139')
+  star(406,224,12);star(486,272,18);star(542,287,9)
+  c.restore()
+ }
+}
+
+// Both ends of the lunar ceiling share a star field and fitted borders.
+export function libraryGable(c,w,h,slope,clock=false){
  c.translate(w/2,0)
  const blue=c.createRadialGradient(0,175,10,0,235,w*.48)
  blue.addColorStop(0,'#264d78');blue.addColorStop(.38,'#122f56');blue.addColorStop(1,'#071328')
@@ -283,6 +356,7 @@ export function libraryGable(c,w,h,slope){
   c.lineWidth=d===12?5:2
   c.beginPath();c.moveTo(-span,h-d);c.lineTo(0,apex);c.lineTo(span,h-d);c.closePath();c.stroke()
  }
+ if(clock)return clockGable(c,gold,star)
  // A compass star rising out of the book.
  c.save();c.translate(0,148);c.lineWidth=2
  for(const r of [37,67,77])circle(c,0,0,r)
