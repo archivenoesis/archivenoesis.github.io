@@ -1,7 +1,8 @@
 import * as T from './vendor/three.module.min.js'
 import {atmosphere,daylight,lampField} from './daylight.js'
-import {nightSky,fixedStars,lunarSurface,domeChart} from './firmament.js'
-import {causeway,loosePages,observatory,innerRoof,clerestory,libraryGlass,boughs,atlasDesk} from './craft.js'
+import {nightSky,fixedStars,lunarSurface,domeChart,globeSurface} from './firmament.js'
+import {hallFinishes,compass,meridian,pediment,porchFloor,bindingStamp} from './inlay.js'
+import {causeway,loosePages,observatory,innerRoof,clerestory,libraryGlass,boughs,atlasDesk,gardenBorders} from './craft.js'
 import {bays,savedBay,floorStart,caseFace,levelAt,galleries,eye,rise,rows,floors,columns,turrets,back,front,wall,
  orrery} from './levels.js'
 const pi=Math.PI, navy=0x101928, gold=0xc69554, wood=0x573831, dark=0x281e22, ivory=0x888083
@@ -141,7 +142,7 @@ export function architecture(scene,renderer,wake){
  const bead=own(new T.IcosahedronGeometry(.5))
  const knob=own(new T.SphereGeometry(.5,8,5))
  const band=own(new T.TorusGeometry(1,.012,5,48))
- const trim=own(new T.TorusGeometry(1,.012,4,24))
+ const trim=own(new T.TorusGeometry(1,.012,4,18))
  const matte=own(new T.MeshLambertMaterial()), brass=own(new T.MeshPhongMaterial({specular:0xb49162,shininess:52}))
  const luminous=own(new T.MeshBasicMaterial())
  const batches=new Map(), tmp=new T.Object3D()
@@ -221,6 +222,7 @@ export function architecture(scene,renderer,wake){
    const first=meshes[0]
    const count=meshes.reduce((n,m)=>n+(m.count??1),0)
    const batch=own(new T.InstancedMesh(first.geometry,first.material,count))
+   batch.renderOrder=first.renderOrder
    let k=0
    for(const m of meshes){
     if(m.isInstancedMesh){
@@ -260,6 +262,7 @@ export function architecture(scene,renderer,wake){
  })
  grain.wrapS=grain.wrapT=T.RepeatWrapping
  grain.colorSpace=T.NoColorSpace
+ grain.anisotropy=1
  const lampPower={value:0},windowLight={value:1}
  function weather(material){
   material.onBeforeCompile=shader=>{
@@ -287,6 +290,14 @@ export function architecture(scene,renderer,wake){
     float strata=texture2D(grain,st*vec2(.085,.64)).r-.5;
     float pore=texture2D(grain,st*2.2).g-.5;
     diffuseColor.rgb*=clamp(.97+speckle*.85+strata*.9+pore*.6,.55,1.36);
+    #ifdef CLIFF
+     // Reuse the grain taps for bedding planes and moss along the rim.
+     float height=surface.y+.51*speckle+.07*pore;
+     float layer=fract(height*1.28+.19*strata);
+     diffuseColor.rgb*=.69+.42*layer+.19*smoothstep(.02,.18,layer);
+     float moss=smoothstep(-2.8,-.45,height+strata*4.);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.041,.114,.075)*(.9+1.6*speckle),moss*.84);
+    #endif
     // Only the exterior pass includes a shadow-casting light.
     #ifdef USE_SHADOWMAP
     vec3 at=(surface+vec3(24.,8.,32.))/vec3(48.,32.,64.);
@@ -338,7 +349,8 @@ export function architecture(scene,renderer,wake){
  const stars=nightSky(paint)
  const sky=paint(1024,512,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h)})
  sky.colorSpace=T.NoColorSpace
- const heavensSphere=new T.Mesh(own(new T.SphereGeometry(195,64,40)),own(atmosphere(sky,stars,lunarSurface(paint))))
+ const moonFace=lunarSurface(paint)
+ const heavensSphere=new T.Mesh(own(new T.SphereGeometry(195,64,40)),own(atmosphere(sky,stars,moonFace)))
  // Draw after opaque geometry so the hall can occlude the sky cheaply.
  heavensSphere.renderOrder=1
  const updateStars=fixedStars(own,heavensSphere,renderer)
@@ -383,6 +395,8 @@ export function architecture(scene,renderer,wake){
  }
  haze.globalAlpha=1
  // Draw the whole cloud bank in a single pass, with far puffs first.
+ // Camera-facing clouds and halos don't need angled texture filtering.
+ bank.anisotropy=vapor.anisotropy=1
  const puffs=[]
  for(let i=0;i<72;i++){
   const a=tau*i/72,r=30+rand()*50
@@ -396,11 +410,11 @@ export function architecture(scene,renderer,wake){
    gl_Position=projectionMatrix*mvPosition;`)
  }
  skyMist.onBeforeCompile=billboard
- // Additive shafts and halos do not need per-object sorting.
+ // Additive halos do not need per-object sorting.
  function packLight(parent){
   const runs=new Map()
   for(const light of parent.children){
-   if(light.material?.blending!==T.AdditiveBlending||(!light.isSprite&&light.geometry!==plane))continue
+   if(light.isInstancedMesh||light.material?.blending!==T.AdditiveBlending||(!light.isSprite&&light.geometry!==plane))continue
    const key=light.material
    if(!runs.has(key))runs.set(key,[])
    runs.get(key).push(light)
@@ -476,7 +490,8 @@ export function architecture(scene,renderer,wake){
   }
   for(const [angle,size] of planets){
    const p=point(angle)
-   shape(ball,0x859fc7,...p,size,size,size)
+   const tint=material===wire?(size>1.5?0x7ababb:0xe1b16e):(size>1.5?0xc39271:0x889fcb)
+   shape(ball,tint,...p,size,size,size)
    if(size>1.5){
     for(const r of [.72,.82])shape(band,gold,...p,size*r,size*r,size*r,-.64,.1,.33)
    }
@@ -491,11 +506,18 @@ export function architecture(scene,renderer,wake){
    cyl(y===.36||y===height-.36?gold:tint,x,y+base,z,1,.16,1)
   }
   for(const y of [.09,height-.09])box(tint,x,y+base,z,1.1,.18,1.1)
-  for(let i=0;i<12;i++)cyl(tint,x+.35*Math.sin(i*pi/6),base+height/2,z+.35*Math.cos(i*pi/6),.075,height-.9,.075)
+  for(let i=0;i<12;i++){
+   const a=i*pi/6
+   cyl(tint,x+.35*Math.sin(a),base+height/2,z+.35*Math.cos(a),.075,height-.9,.075)
+   const b=a+pi/12
+   box(0x928676,x+.36*Math.sin(b),base+height/2,z+.36*Math.cos(b),.055,height-1.36,.012,0,b)
+  }
  }
  const terraceDepth=front-back+6.52,terraceMid=front+4.53-terraceDepth/2
  box(blue,0,-.68,terraceMid,2*wall+5.8,1.15,terraceDepth-.23)
  box(stone,0,-.1,terraceMid,2*wall+6.27,.22,terraceDepth)
+ const paving=print(outside,paint(1024,256,porchFloor),14.8,3.78,0,.019,11.83,0,-pi/2,true)
+ weather(paving.material)
  const doors=[],trees=[]
  for(const s of [-1,1]){
   const hinge=new T.Group()
@@ -517,10 +539,22 @@ export function architecture(scene,renderer,wake){
  box(blue,0,7,9.5,4,2.7,.45)
  box(gold,0,5.68,9.9,4.3,.18,.3)
  box(stone,0,8.05,11,16,.6,3.4)
+ // Recessed bays on the underside of the portico, visible during entry.
+ for(const z of [10.35,11.52,12.56])box(gold,0,7.721,z,15.84,.058,.058)
+ for(let j=-6;j<=6;j++){
+  const x=j*1.17
+  box(stone,x,7.696,11.46,.072,.098,2.34)
+  if(j<6)for(const z of [10.94,12.04]){
+   box(blue,x+.585,7.734,z,.963,.038,.88)
+   box(gold,x+.585,7.69,z,.285,.045,.285,0,pi/4)
+  }
+ }
  box(navy,0,8.37,11,16,.12,3.5)
  for(let i=-38;i<=38;i++)box(blue,i*.2,8.4+(38-Math.abs(i))*.03,11,.21,.1+(38-Math.abs(i))*.06,3.2)
- for(let i=0;i<3;i++)shape(band,gold,0,9.34,12.65,.71,.71,.71,0,i*.86,i)
- shape(ball,gold,0,9.34,12.68,.61,.61,.61)
+ const crestwork=print(outside,paint(1152,176,pediment),13.08,1.96,0,9.39,12.62)
+ crestwork.material.alphaTest=.5
+ shape(band,gold,0,9.48,12.658,.823,.823,2)
+ shape(ball,gold,0,9.48,12.673,.245,.245,.214)
  // A domed observatory rises above the portico.
  const spire=own(new T.CylinderGeometry(.015,.5,1,12))
  const flame=0xffe6ab
@@ -529,6 +563,8 @@ export function architecture(scene,renderer,wake){
  // follows the stairs so the landing stays clear throughout the approach.
  const cliffPalette=[0x303951,0x51576d,0x666a7c,0x394962,0x77655f]
  const fingers=own(new T.CylinderGeometry(.54,.06,1,6))
+ const cliffStone=weather(own(new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})))
+ cliffStone.defines={CLIFF:1}
  // Share the crest profile between the rock and the water. Leave a
  // shallow notch under each spillway, including the overhanging strata.
  const riverX=9.55
@@ -560,13 +596,16 @@ export function architecture(scene,renderer,wake){
   }
   let last=ring.map(([u,v])=>[u,0,shore(u,v,0)])
   for(let i=0;i<count;i++)triangle([0,0,0],last[i],last[(i+1)%count],0x344f44)
-  for(const [scale,level] of [[1.02,.067],[.91,.27],[.65,.46],[.37,.73],[.06,.96],[0,1]]){
+  // The extra ledges have a separate seed so they don't move trees or islands.
+  let edgeSeed=seed
+  const ledge=()=> (edgeSeed=edgeSeed*48271%2147483647)/2147483647
+  for(const [scale,level,noise=rand] of [[1.02,.067],[.97,.125,ledge],[.98,.17,ledge],[.91,.27],[.72,.38,ledge],[.65,.46],[.47,.6,ledge],[.37,.73],[.06,.96],[0,1]]){
    const next=ring.map(([u,v])=>{
-    const r=scale*(.95+rand()*.09)
-    return [u*r,-level*depth*(scale?.85+rand()*.28:1),shore(u*r,v*r,level)]
+    const r=scale*(.95+noise()*.09)
+    return [u*r,-level*depth*(scale ? .85+noise()*.28 : 1),shore(u*r,v*r,level)]
    })
    for(let i=0;i<count;i++){
-    const j=(i+1)%count,color=cliffPalette[Math.floor(rand()*cliffPalette.length)]
+    const j=(i+1)%count,color=cliffPalette[Math.floor(noise()*cliffPalette.length)]
     triangle(last[i],next[i],last[j],color)
     triangle(next[i],next[j],last[j],color)
    }
@@ -575,7 +614,7 @@ export function architecture(scene,renderer,wake){
   const geo=own(new T.BufferGeometry())
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(tones,3));geo.computeVertexNormals()
-  const cliff=new T.Mesh(geo,weather(own(new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}))))
+  const cliff=new T.Mesh(geo,cliffStone)
   cliff.position.set(x,y,z);outside.add(cliff)
   for(const [u,v] of ring){
    const h=depth*(.11+rand()*.27),size=w*(.05+rand()*.085)
@@ -620,8 +659,11 @@ export function architecture(scene,renderer,wake){
    cyl(stone,x+1.39*Math.cos(a),1.95,z+1.39*Math.sin(a),.24,3.67,.24)
   }
   cyl(gold,x,3.87,z,3.58,.2,3.58)
-  shape(dome,navy,x,3.94,z,3.66,3.53,3.66)
+  shape(dome,0x25505c,x,3.94,z,3.66,3.53,3.66)
+  for(let j=0;j<6;j++)shape(arch,gold,x,3.94,z,1.765,1.72,.37,0,j*pi/6)
+  for(const y of [3.61,4.04])cyl(y<4?blue:gold,x,y,z,3.81,.093,3.81)
   cyl(gold,x,6,z,.08,1.45,.08)
+  shape(ball,gold,x,5.81,z,.27,.38,.27)
   shape(ball,flame,x,2.07,z,.6,1.6,.6)
   for(let i=0;i<3;i++){
    const px=s*[64,88,44][i],py=[3,-6,14][i]+s*1.7,pz=[-55,-23,-78][i],r=[5.4,4.2,3.25][i]
@@ -838,6 +880,10 @@ export function architecture(scene,renderer,wake){
   for(const x of [.12,1.7])box(gold,-s*x,2.8,.105,.054,5.35,.045)
   print(leaf,doorPanel,1.82,5.6,-s*.91,2.8,.087)
   print(leaf,doorPanel,1.82,5.6,-s*.91,2.8,-.087,pi)
+  for(const y of [1.506,4.108]){
+   shape(band,gold,-s*.91,y,.104,.51,.52,1.8)
+   shape(ball,gold,-s*.91,y,.118,.142,.142,.092)
+  }
   shape(band,gold,-s*1.45,2.52,-.174,.128,.158,.94)
   shape(ball,gold,-s*1.45,2.68,-.157,.123,.12,.124)
   shape(band,gold,-s*1.45,2.52,.174,.128,.158,.94)
@@ -861,10 +907,7 @@ export function architecture(scene,renderer,wake){
   }
   for(const y of [7.66,8.34])box(gold,4*s,y,12.78,8,.043,.18)
   box(gold,s*4,9.72,12.92,8.54,.064,.09,0,0,-s*.29)
-  for(let j=0;j<18;j++){
-   const x=.94+j*.32
-   box(gold,s*x,8.66,12.69,.046,(6.76-x)*.19,.052,0,0,-s*.44)
-  }
+  for(let j=0;j<16;j++)box(stone,s*(.235+.47*j),8.296,12.796,.205,.112,.15)
  }
  for(const r of [1.74,1.93,2.06])shape(fret,gold,0,5.59,9.95,r,r,1)
  for(let i=0;i<17;i++){
@@ -929,6 +972,7 @@ export function architecture(scene,renderer,wake){
  const inscription=paint(1024,96,c=>{c.fillStyle='#101929';c.fillRect(0,0,1024,96);letter(c,'A R C H I V E   N O E S I S',512,50,56,970)})
  print(outside,inscription,6.8,.56,0,8.04,12.94)
  const signs=[],faces=[],targets=[],barriers=[],spin=new T.Group()
+ let nameplates
  function obstacle(x,y,z,w,h,d){
   barriers.push(new T.Box3(new T.Vector3(x-w/2,y,z-d/2),new T.Vector3(x+w/2,y+h,z+d/2)))
  }
@@ -977,6 +1021,7 @@ export function architecture(scene,renderer,wake){
  }
  flush(outside)
  const updateTrees=boughs({own,paint,outside,trees})
+ gardenBorders({own,paint,outside,channel})
  const pools=own(lampField(outside,amberGlow,glass,rose,trees))
  packLight(outside)
  pack(outside)
@@ -1015,6 +1060,7 @@ export function architecture(scene,renderer,wake){
    for(const [r,a] of [[0,1],[.07,.74],[.21,.26],[.48,.075],[1,0]])g.addColorStop(r,'rgba(255,245,220,'+a+')')
    c.fillStyle=g;c.fillRect(0,0,128,128)
   })
+  aura.anisotropy=1
   glow.map=aura;glow.opacity=.8
   function flare(parent,x,y,z,size,mat=glow){
    const m=new T.Sprite(mat);m.position.set(x,y,z);m.scale.setScalar(size);parent.add(m)
@@ -1093,8 +1139,11 @@ export function architecture(scene,renderer,wake){
    cyl(gold,x+nx*.205,root-2.67,z+nz*.205,.04,.16,.04)
    shape(ball,gold,x+nx*.205,root-2.74,z+nz*.205,.085,.12,.085)
   }
-  galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang})
-  innerRoof({room,own,paint,chart:domeChart(paint,stars),shape,box,band,ball,wood,gold,flare,effects,glow})
+  const finishes=hallFinishes(paint)
+  finishes.shade=own(new T.LatheGeometry([[.25,0],[.246,.055],[.196,.167],[.144,.215],[.051,.26]]
+   .map(([r,y])=>new T.Vector2(r,y)),12))
+  galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang,finishes})
+  innerRoof({room,own,paint,chart:domeChart(paint,stars),moonFace,shape,box,band,ball,wood,gold,flare,effects,glow})
   // Repeat the entrance's sunrise engraving on the lintel inside.
   print(room,fan,5.32,2.66,0,8.64,8.89,pi)
   for(const r of [2.6,2.71])shape(fret,gold,0,7.32,8.81,r,r,.77)
@@ -1113,9 +1162,18 @@ export function architecture(scene,renderer,wake){
    }
    for(let i=0;i<45000;i++){c.fillStyle='#9aacb811';c.fillRect(rand()*w,rand()*h,rand()*20,2)}
    c.fillStyle='#101828';c.fillRect(685,0,166,h)
-   for(const x of [689,695,702,833,840,846]){
-    c.fillStyle='#836840';c.fillRect(x,0,3,h)
-    for(let i=0;i<h;i+=30)c.fillRect(x-4,i,11,9)
+   for(const x of [687,694,710,825,841,848]){
+    c.fillStyle='#896542';c.fillRect(x,0,2,h)
+   }
+   for(let y=0;y<h;y+=32){
+    for(const x of [703,834]){
+     c.save();c.translate(x,y);c.scale(.73,1);c.rotate(pi/4)
+     c.fillStyle='#be945e';c.fillRect(-5,-5,10,10);c.restore()
+    }
+    if(!(y%192)){
+     c.save();c.translate(768,y);c.scale(1,1.38)
+     compass(c,0,0,38,'#856542','#3f3730');c.restore()
+    }
    }
    const dialY=(orrery.z-back+.01)*h/(front-back+.02)
    c.translate(768,dialY);c.scale(.435,.599)
@@ -1127,6 +1185,7 @@ export function architecture(scene,renderer,wake){
    for(let i=0;i<32;i++){
     c.rotate(pi/16);c.beginPath();c.moveTo(-14,226);c.lineTo(0,i%4?267:342);c.lineTo(14,226);c.fillStyle='#987447';c.fill()
    }
+   meridian(c)
    c.resetTransform()
    const shadow=c.createRadialGradient(768,dialY,69,768,dialY,122)
    shadow.addColorStop(0,'#100918e0');shadow.addColorStop(1,'#10091800')
@@ -1228,38 +1287,39 @@ export function architecture(scene,renderer,wake){
    const ratio=renderer.getPixelRatio()
    renderer.getViewport(viewport)
    renderer.setViewport(0,0,w/ratio,h/ratio)
-   marble.visible=false
+   mirror.layers.set(1)
    try{
     renderer.render(room,mirror)
     renderer.copyFramebufferToTexture(texture)
    }finally{
     renderer.setViewport(viewport)
-    marble.visible=true
    }
   }
 
   flush(room)
-  const {tint:glassTint,pane}=clerestory({...fittings,room,ivory,flare,effects,blueHaze})
+  const {tint:glassTint,pane,beams}=clerestory({...fittings,room,ivory,flare,effects,blueHaze})
   uniforms.stainedGlass.value=pane
   flare(effects,0,8,-21.44,12,blueHaze)
-  // Project the clerestory through dust, with depth-tested slices so that
-  // columns, the orrery and gallery rails break up the light from any angle.
-  const rays=paint(512,512,(c,w,h)=>{
+  // All window shafts share one depth-tested draw. The bright end of
+  // each strip sits at its pane and fades along the direction of travel.
+  const rays=paint(256,256,(c,w,h)=>{
    const g=c.createLinearGradient(0,0,0,h)
-   g.addColorStop(0,'#c5e5ff00');g.addColorStop(.45,'#b1dfff');g.addColorStop(1,'#98d7ff00')
+   g.addColorStop(0,'#fff');g.addColorStop(.42,'#ffffff91');g.addColorStop(1,'#fff0')
    c.fillStyle=g
    for(let x=0;x<w;x++){
-    c.globalAlpha=Math.sin(pi*x/w)**2*(.24+.7*Math.cos(x*.035)**8)*(.6+.4*Math.sin(x*.157)**2)
+    c.globalAlpha=Math.sin(pi*x/w)**2*(.63+.24*Math.cos(x*.085)+.13*Math.cos(x*.37))
     c.fillRect(x,0,1,h)
    }
   })
-  const scattering=own(new T.MeshBasicMaterial({map:rays,transparent:true,depthWrite:false,opacity:.066,blending:T.AdditiveBlending,side:T.DoubleSide}))
-  for(let j=0;j<16;j++){
-   const slice=new T.Mesh(plane,scattering)
-   const t=j/16
-   slice.position.set(2.85*t,8.4-10*t,-21.9+15*t)
-   slice.scale.set(5+t,9,1);effects.add(slice)
-  }
+  rays.anisotropy=1
+  const scattering=own(new T.MeshBasicMaterial({map:rays,transparent:true,depthWrite:false,opacity:.14,blending:T.AdditiveBlending,side:T.DoubleSide}))
+  scattering.forceSinglePass=true
+  const shafts=own(new T.InstancedMesh(plane,scattering,beams.length))
+  beams.forEach(({matrix,color},i)=>{
+   shafts.setMatrixAt(i,matrix)
+   shafts.setColorAt(i,new T.Color(color))
+  })
+  effects.add(shafts)
   const daylight=new T.PointLight(0x8acaff,32,11,1.75)
   daylight.position.set(0,6.4,-17);room.add(daylight)
   let lastLevel=-1
@@ -1269,7 +1329,7 @@ export function architecture(scene,renderer,wake){
    lastLevel=level
    windowLight.value=.12+.88*level
    glassTint.setRGB(.17+.83*level,.26+.74*level,.52+.48*level)
-   scattering.opacity=.014+.052*level
+   scattering.opacity=.018+.122*level
    daylight.intensity=8+24*level
    hallSun.intensity=.45+.2*level
   }
@@ -1317,7 +1377,7 @@ export function architecture(scene,renderer,wake){
   plan.userData.action='plan';targets.push(plan)
   // One shadow per tier, shared by all cases.
   const panel=paint(768,172,(c,w,h)=>{
-   c.fillStyle='#341f1b';c.fillRect(0,0,w,h)
+   c.fillStyle='#503025';c.fillRect(0,0,w,h)
    for(let i=0;i<1850;i++){
     c.fillStyle=i%2?'#cd855713':'#08030728'
     const x=rand()*w,y=rand()*h
@@ -1326,26 +1386,55 @@ export function architecture(scene,renderer,wake){
    for(let x=0;x<w;x+=96){
     c.fillStyle='#120c0c';c.fillRect(x,0,3,h)
     c.fillStyle='#684034';c.fillRect(x+3,0,2,h)
+    c.strokeStyle='#b1824d55';c.strokeRect(x+10,14,77,h-28)
+    c.strokeStyle='#140a0bc9';c.strokeRect(x+12,16,73,h-32)
    }
+   for(const x of [48,720])compass(c,x,86,18,'#8d6036','#42221a')
    const g=c.createLinearGradient(0,0,0,h)
-   g.addColorStop(0,'#04040aef');g.addColorStop(.7,'#0e08094d');g.addColorStop(1,'#090609a0')
+   g.addColorStop(0,'#04040aef');g.addColorStop(.62,'#0e080936');g.addColorStop(1,'#090609b0')
    c.fillStyle=g;c.fillRect(0,0,w,h)
+   const edge=c.createLinearGradient(0,0,w,0)
+   for(const d of [0,.11,.89,1])edge.addColorStop(d,d===0||d===1?'#080411cf':'#13080400')
+   c.fillStyle=edge;c.fillRect(0,0,w,h)
+  })
+  const foot=paint(128,64,(c,w,h)=>{
+   c.scale(w,h)
+   const grad=c.createLinearGradient(0,0,0,1)
+   for(const d of [0,.37,.63,1])grad.addColorStop(d,d===0||d===1?'#05030700':'#050307e0')
+   c.fillStyle=grad;c.fillRect(0,0,1,1)
+   const fade=c.createLinearGradient(0,0,1,0)
+   for(const d of [0,.13,.87,1])fade.addColorStop(d,d===0||d===1?'#0000':'#000')
+   c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,1,1)
   })
   const invisible=own(new T.MeshBasicMaterial({visible:false}))
-  const binding=own(cube.clone())
+  const binding=own(new T.BoxGeometry(1,1,1,1,1,4))
   // One atlas cell per book. The spine, leaves and cover share the same
   // local UVs on every instance, regardless of the number of populated tiers.
   const bounds=[[453,490],[321,446],[453,490],[453,490],[4,316],[497,510]]
+  const {uv,position}=binding.attributes
   bounds.forEach(([left,right],side)=>{
-   for(let j=0;j<4;j++)binding.attributes.uv.setXY(side*4+j,(j%2?right:left)/512,(j<2?3:477)/480)
+   const {start,count}=binding.groups[side]
+   for(const j of new Set(binding.index.array.subarray(start,start+count))){
+    uv.setXY(j,(left+uv.getX(j)*(right-left))/512,(477-474*uv.getY(j))/480)
+    // Round the spine into both boards within the stationary slot's bounds.
+    if(position.getX(j)<0)position.setX(j,-.5+.12*position.getZ(j)**2)
+   }
   })
-  function stackFrame(group){
+  function stackFrame(group,first){
+   if(first){
+    const shadow=print(group,foot,5,2.05,0,group.position.y ? .009 : .042,0,0,-pi/2)
+    shadow.material.transparent=true;shadow.material.depthWrite=false
+    for(const s of [-1,1])print(group,finishes.caseEnd,.72,2.81,s*2,1.64,0,s*pi/2)
+   }
    box(dark,0,1.63,.018,3.94,3.26,.036)
    box(wood,0,.092,.229,3.95,.178,.453)
    box(gold,0,.11,.459,3.96,.032,.025)
    box(wood,0,3.05,.34,3.78,.44,.18)
-   for(const side of [-1,1])shape(ball,gold,side*1.14,3.05,.43,.073,.073,.04)
-   for(let i=0;i<3;i++)print(group,panel,3.75,.865,0,.635+i*.865,.037)
+   for(const side of [-1,1]){
+    for(const h of [.29,2.74,3.22])box(0x97693c,side*1.88,h,.435,.187,.055,.042)
+    for(const h of [.45,2.58])box(gold,side*1.88,h,.457,.09,.09,.029,0,0,pi/4)
+   }
+   for(let i=0;i<3;i++)print(group,panel,3.75,.865,0,.635+i*.865,.037).renderOrder=-1
    for(const y of [.202,1.067,1.932,2.797,3.30]){
     box(wood,0,y,.23,4,.088,.46);box(gold,0,y,.465,3.98,.016,.02)
     box(dark,0,y-.05,.42,3.98,.022,.09)
@@ -1357,13 +1446,16 @@ export function architecture(scene,renderer,wake){
     box(gold,i*1.99,1.64,.355,.015,2.82,.019)
     for(const h of [.27,1.6,3.02])box(gold,i*1.99,h,.18,.015,.026,.36)
    }
-   return print(group,null,3.53,.416,0,3.05,.458)
+   // The sign stays in its case for ray casting. Its artwork is batched.
+   const sign=new T.Mesh(plane,invisible)
+   sign.scale.set(3.53,.416,1);sign.position.set(0,3.05,.458);group.add(sign)
+   return sign
   }
   const locations=bays.flatMap(b=>[caseFace(b),caseFace(b,1)])
   for(const {x,z,angle,y} of [...locations,caseFace(savedBay)]){
    const group=local(x,z,angle)
    group.position.y=y
-   const sign=stackFrame(group)
+   const sign=stackFrame(group,signs.length%2===0)
    flush(group)
    sign.visible=false
    signs.push(sign)
@@ -1397,6 +1489,7 @@ export function architecture(scene,renderer,wake){
     return volume
    }
   }
+  nameplates=makeNameplates()
   const pedestal=local(0,orrery.z,0)
   for(const [y,w,h,color] of [[.14,2.6,.22,dark],[.3,2.35,.12,gold],[.83,2.13,1,wood],[1.31,2.38,.12,gold],[1.43,2.55,.14,navy],[1.516,2.34,.043,navy],[1.55,1.24,.082,gold],[1.595,1.16,.033,navy]]){
    cyl(color,0,y,0,w,h,w)
@@ -1445,45 +1538,12 @@ export function architecture(scene,renderer,wake){
   directory.userData.action='directory';targets.push(directory)
   pedestal.add(spin);spin.position.y=orrery.height;spin.scale.setScalar(orrery.scale)
   // Suspended celestial instrument and engraved horizon dial.
-  const lunar=paint(512,256,(c,w,h)=>{
-   c.fillStyle='#d3f9ff';c.fillRect(0,0,w,h)
-   for(let i=0;i<3800;i++){
-    const x=rand()*w,y=rand()*h,r=rand()**7*39+2
-    const g=c.createRadialGradient(x,y,0,x,y,r)
-    g.addColorStop(0,i%2?'#19437879':'#ffffff78');g.addColorStop(1,'#19376500')
-    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
-    // Carry markings across the texture seam as the moon turns.
-    if(x<r||x+r>w){
-     c.save();c.translate(x<r?w:-w,0);c.fillRect(x-r,y-r,2*r,2*r);c.restore()
-    }
-   }
-   const poles=c.createLinearGradient(0,0,0,h)
-   for(const t of [0,.16,.84,1])poles.addColorStop(t,t===0||t===1?'#8abddf':'#8abddf00')
-   c.fillStyle=poles;c.fillRect(0,0,w,h)
-  })
-  lunar.wrapS=T.RepeatWrapping
+  const lunar=globeSurface(paint,stars)
   const moon=new T.Mesh(own(new T.SphereGeometry(.56,56,36)),own(new T.MeshBasicMaterial({map:lunar})))
   spin.add(moon)
   const haloMat=own(blueHaze.clone());haloMat.opacity=.89
   flare(pedestal,0,orrery.height,.63*orrery.scale,4.3*orrery.scale,haloMat)
-  moon.material.color.setRGB(1.28,1.65,1.7)
-  // Tapered shafts of scattered moonlight beneath the clerestory.
-  const beam=paint(256,512,(c,w,h)=>{
-   for(let x=0;x<w;x++){
-    const g=c.createLinearGradient(0,0,0,h)
-    const a=Math.sin(pi*x/w)**2*(.14+rand()*.06+.045*Math.cos(x*.11))
-    g.addColorStop(0,'rgba(148,201,255,0)')
-    g.addColorStop(.18,'rgba(148,201,255,'+a+')')
-    g.addColorStop(1,'rgba(148,201,255,0)')
-    c.fillStyle=g;c.fillRect(x,0,1,h)
-   }
-  })
-  const shaft=own(new T.MeshBasicMaterial({map:beam,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
-  for(const s of [-1,1])for(const z of [-6.1,-1.4,4.2]){
-   const ray=new T.Mesh(plane,shaft)
-   ray.scale.set(3.1,13,1);ray.position.set(s*3.24,5.75,z)
-   ray.rotation.z=-s*.57;effects.add(ray)
-  }
+  moon.material.color.setRGB(1.12,1.38,1.58)
   // Six gimbals, one draw for all bands and one for the moving lights.
   // Precompute bounds for their whole sweep to avoid culling a tilted hoop.
   const hoops=own(new T.InstancedMesh(own(new T.TorusGeometry(1,.012,8,72)),brass,6))
@@ -1520,6 +1580,15 @@ export function architecture(scene,renderer,wake){
   flush(spin)
   pack(room,spin)
   packLight(effects)
+  // The floor's 512 × 320 reflection resolves large silhouettes and lights.
+  // Skip the floor itself, small fittings and tracery in that pass only.
+  const fine=new Set([bead,chip,railPin,trim,spindle,knob])
+  function reflectObject(m){
+   if(m===marble||fine.has(m.geometry)||m.geometry instanceof T.TubeGeometry)return
+   m.layers.enable(1)
+  }
+  room.traverse(reflectObject)
+  for(const door of doors)door.traverse(reflectObject)
  }
  function update(sections,savedCase){
   // Bookmark changes need only rebuild the saved case, not the room plan.
@@ -1538,6 +1607,48 @@ export function architecture(scene,renderer,wake){
   })
   plan.material.needsUpdate=true
  }
+ // All case labels fit on one sheet. Keep the same plane and local axes
+ // as the picking targets, with no per-frame texture or matrix updates.
+ function makeNameplates(){
+  const rows=Math.ceil(signs.length/4)
+  const scale=Math.min(.75,renderer.capabilities.maxTextureSize/4096)
+  const map=paint(4096*scale,128*rows*scale,()=>{})
+  const mat=own(new T.MeshBasicMaterial({map}))
+  mat.onBeforeCompile=shader=>{
+   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+    #include <uv_vertex>
+    float slot=float(gl_InstanceID);
+    vMapUv=(vMapUv+vec2(mod(slot,4.),${rows-1}.-floor(slot/4.)))/vec2(4.,${rows}.);
+   `)
+  }
+  const batch=own(new T.InstancedMesh(plane,mat,signs.length))
+  const c=map.image.getContext('2d')
+  const labels=[]
+  for(const [i,sign] of signs.entries()){
+   sign.updateWorldMatrix(true,false)
+   batch.setMatrixAt(i,sign.matrixWorld)
+  }
+  room.add(batch)
+  return (i,section,side)=>{
+   const prefix=section.saved?'✦':String(section.number).padStart(2,'0')+(side?'B':'A')
+   const title=prefix+'   ·   '+section.label
+   if(labels[i]===title)return
+   labels[i]=title
+   c.save();c.scale(scale,scale);c.translate(i%4*1024,Math.floor(i/4)*128)
+   c.beginPath();c.rect(0,0,1024,128);c.clip()
+   const enamel=c.createLinearGradient(0,0,0,128)
+   enamel.addColorStop(0,'#090e15');enamel.addColorStop(.42,section.saved?'#68263e':'#203951');enamel.addColorStop(1,'#0b1220')
+   c.fillStyle=enamel;c.fillRect(0,0,1024,128)
+   c.strokeStyle='#bb9154';c.lineWidth=3;c.strokeRect(7,7,1010,114);c.strokeRect(14,14,996,100)
+   for(const x of [43,981]){
+    c.beginPath();c.arc(x,64,21,0,tau);c.stroke()
+    letter(c,'✧',x,66,34,32)
+   }
+   letter(c,title,512,68,67,885)
+   c.restore();map.needsUpdate=true
+  }
+ }
+ let stamp
  function updateVolumes(sections,savedCase){
   const dense=sections.reduce((sum,s)=>sum+s.books.length,0)>240
   for(const [index,face] of faces.entries()){
@@ -1549,24 +1660,15 @@ export function architecture(scene,renderer,wake){
     v.visible=v.userData.slot.visible=false
     v.userData.progress=0
    }
-   for(const mesh of [face,sign]){
-    const old=mesh.material.map
-    if(old){old.dispose();resources.delete(old);mesh.material.map=null}
-    mesh.visible=!!section
-    mesh.material.needsUpdate=true
-   }
+   const old=face.material.map
+   if(old){old.dispose();resources.delete(old);face.material.map=null}
+   face.visible=sign.visible=!!section
+   face.material.needsUpdate=true
    if(!section)continue
-   const side=index%2,{label,number}=section
+   const side=index%2
    const {books,layout}=section.saved?section:section.sides[side]
    sign.userData={action:'shelf',section,side}
-   sign.material.map=paint(768,96,c=>{
-    c.scale(.75,.75)
-    c.fillStyle=section.saved?'#441929':'#101c2a';c.fillRect(0,0,1024,128)
-    c.strokeStyle='#a5824d';c.lineWidth=3;c.strokeRect(7,7,1010,114);c.strokeRect(14,14,996,100)
-    const prefix=section.saved?'✦':String(number).padStart(2,'0')+(side?'B':'A')
-    letter(c,prefix+'   ·   '+label,512,68,67,910)
-    for(const x of [39,985])letter(c,'✧',x,66,40,34)
-   })
+   nameplates(index,section,side)
    const n=books.length,width=320,stride=512
    const scale=Math.min(dense ? .3125 : .625,renderer.capabilities.maxTextureSize/(stride*perTier))
    face.visible=!!n
@@ -1597,17 +1699,8 @@ export function architecture(scene,renderer,wake){
      c.translate(0,Math.floor(i/perTier)*480)
      const x=i%perTier*stride,{color}=layout[i]
      c.fillStyle=color;c.fillRect(x,0,stride,480)
-     c.fillStyle='#e5ce9e';c.fillRect(x+452,14,40,452)
-     c.fillStyle='#9b7145'
-     for(let k=17;k<465;k+=6)c.fillRect(x+452,k,40,1)
+     c.drawImage(stamp??=bindingStamp(),x,0)
      c.save();c.translate(x+width,0)
-     c.fillStyle=color;c.fillRect(0,0,128,480)
-     const sheen=c.createLinearGradient(0,0,128,0)
-     for(const [t,col] of [[0,'#000e'],[.14,'#fff2'],[.32,'#fff1'],[.7,'#0001'],[1,'#000c']])sheen.addColorStop(t,col)
-     c.fillStyle=sheen;c.fillRect(0,0,128,480)
-     c.fillStyle='#d8ac61'
-     for(const y of [10,16,78,84,403,409,463,469])c.fillRect(4,y,120,3)
-     c.strokeStyle='#b18c50';c.lineWidth=2;c.strokeRect(11,92,106,304)
      letter(c,b.code,64,49,28,111)
      letter(c,'✦',64,438,34,90)
      c.translate(64,244);c.rotate(pi/2)
@@ -1616,15 +1709,18 @@ export function architecture(scene,renderer,wake){
      letter(c,spineWords.slice(0,split).join(' '),0,split===spineWords.length?0:-20,38,286)
      if(split<spineWords.length)letter(c,spineWords.slice(split).join(' '),0,20,38,286)
      c.restore()
-     c.fillStyle=color;c.fillRect(x+4,6,width-8,468)
-     c.strokeStyle='#efc581';c.lineWidth=3;c.strokeRect(x+12,16,width-24,448)
-     letter(c,b.code,x+width/2,63,36,width-35)
+     letter(c,b.code,x+width/2,63,36,width-72)
      letter(c,'✦',x+width/2,218,75,width-22)
-     const words=b.title.split(' '),mid=Math.ceil(words.length/2)
-     ;[words.slice(0,mid),words.slice(mid)].forEach((line,j)=>letter(c,line.join(' '),x+width/2,373+j*44,36,width-34,'white'))
-     const grad=c.createLinearGradient(x,0,x+width,0)
-     grad.addColorStop(0,'#0008');grad.addColorStop(.13,'#fff2');grad.addColorStop(.24,'#fff0');grad.addColorStop(1,'#0004')
-     c.fillStyle=grad;c.fillRect(x,0,width,480);c.restore()
+     // Balance long and short words while keeping both lines inside the gilt.
+     const titleLines=b.title.trim()
+     let cut=titleLines.length
+     for(let j=1;j<titleLines.length;j++){
+      if(titleLines[j]===' '&&Math.abs(2*j-titleLines.length)<Math.abs(2*cut-titleLines.length))cut=j
+     }
+     const first=titleLines.slice(0,cut),second=titleLines.slice(cut+1)
+     letter(c,first,x+width/2,second?373:395,36,width-72,'white')
+     if(second)letter(c,second,x+width/2,417,36,width-72,'white')
+     c.restore()
     })
    })
   }
@@ -1726,8 +1822,8 @@ export function architecture(scene,renderer,wake){
    turnPages(time,camera,decorative||reduced,heavensSphere.material.uniforms.day.value)
   }
   if(hallVisible){
-   // Opaque dividers hide the opposite face. Avoid submitting those labels
-   // and books or warming their covers before the reader walks around.
+   // Opaque dividers hide the opposite face. Avoid submitting those books
+   // or warming their covers before the reader walks around.
    for(const face of faces){
     const {position:p,rotation:r}=face.group
     face.group.visible=(camera.position.x-p.x)*Math.sin(r.y)+(camera.position.z-p.z)*Math.cos(r.y)>0

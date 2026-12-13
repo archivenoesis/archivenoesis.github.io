@@ -89,7 +89,7 @@ async function checkWindows(page){
  const [inside,outside]=await page.evaluate(async()=>{
   const T=await import('./vendor/three.module.min.js')
   const {clerestory}=await import('./craft.js')
-  const {wall,back,front}=await import('./levels.js')
+  const {wall,back,front,bridge,rise,inner,entranceRose}=await import('./levels.js')
   const glass={big:new T.Texture(),pane:new T.Texture()},rose=new T.Texture()
   const plane=new T.PlaneGeometry(),noop=()=>{}
   const results=[false,true].map(outer=>{
@@ -99,11 +99,12 @@ async function checkWindows(page){
     const m=new T.Mesh(plane,own(new T.MeshBasicMaterial({map})))
     m.position.set(x,y,z);m.scale.set(w,h,1);group.add(m);return m
    }
-   clerestory({room,outer,glass,rose,own,print,shape:noop,cyl:noop,box:noop,flush:noop,flare:noop})
+   const {beams}=clerestory({room,outer,glass,rose,own,print,shape:noop,cyl:noop,box:noop,flush:noop,flare:noop})
    room.updateMatrixWorld()
-   const openings=[]
+   const openings=[],windows=[]
    room.traverse(m=>{
     if(!m.isMesh)return
+    windows.push(m)
     const {x,y,z}=m.getWorldPosition(new T.Vector3())
     const side=Math.abs(x)>wall-1
     const face=side?Math.sign(x)*wall:z>0?front:back
@@ -112,6 +113,32 @@ async function checkWindows(page){
     const kind=m.material.map===rose?'rose':m.material.map===glass.big?'index':'desk'
     openings.push([kind,face,+(side?z:x).toFixed(2),+y.toFixed(2),m.scale.x,m.scale.y])
    })
+   // Check both edges of each shaft against the actual glazing and decks.
+   const lit=new Set()
+   for(const {matrix} of beams)for(const edge of [-.5,.5]){
+    const from=new T.Vector3(edge,.5,0).applyMatrix4(matrix)
+    const to=new T.Vector3(edge,-.5,0).applyMatrix4(matrix)
+    const source=windows.find(m=>{
+     const p=m.worldToLocal(from.clone())
+     if(p.z<0||p.z>.1)return false
+     if(m.material.map===rose)return Math.hypot(p.x,p.y)<entranceRose.radius
+     return Math.abs(p.x)<.5&&Math.abs(p.y)<.5
+    })
+    if(!source||to.y>=from.y)throw Error('Light must descend from a window')
+    lit.add(source)
+    const floor=Math.floor(from.y/rise)*rise
+    if(source.material.map===glass.pane){
+     if(to.y<=floor||Math.abs(to.x)>=Math.abs(from.x))throw Error('Light crossed a reading floor')
+    }else{
+     if(Math.abs(to.x)>=inner)throw Error('Light crossed a gallery')
+     if(source.material.map===glass.big){
+      const t=(bridge-from.z)/(to.z-from.z)
+      if(t<=0||t>=1||from.y+(to.y-from.y)*t<=floor+1.04)throw Error('Light crossed a bridge rail')
+     }
+    }
+   }
+   const sources=windows.filter(m=>m.material.map!==glass.pane||Math.abs(m.parent.position.x)>wall-1)
+   if(outer?beams.length:lit.size!==sources.length||sources.some(m=>!lit.has(m)))throw Error('Missing or misplaced window light')
    resources.forEach(r=>r.dispose())
    return openings.sort()
   })
@@ -122,7 +149,7 @@ async function checkWindows(page){
  assert.equal(inside.length,58)
  assert.equal(new Set(inside.map(a=>a.join(','))).size,58)
  assert.equal(inside.filter(a=>a[0]==='desk').length,56)
- console.log('All 58 interior and exterior window positions match')
+ console.log('All 58 window positions match and light shafts clear gallery floors and bridge rails')
 }
 async function routes(page){
  const checks=await page.evaluate(async()=>{
@@ -222,7 +249,7 @@ try{
  const {page:p,traffic,mode}=await tab()
  assert.deepEqual(await p.locator('#mode label').allTextContents(),['Lite','Full'])
  await p.click('#list')
- assert(!traffic.some(path=>/three|hall|architecture|craft|daylight|firmament|levels/.test(path)))
+ assert(!traffic.some(path=>/three|hall|architecture|craft|daylight|firmament|levels|inlay/.test(path)))
  assert.equal(await p.locator('#filter option').count(),4)
  await p.focus('#mode :checked')
  await p.keyboard.press('ArrowRight');await p.waitForSelector('#loading')

@@ -24,7 +24,7 @@ const flights=Array.from({length:levels-1},(_,i)=>{
  const start=4.55-i*8.7
  return {start,end:start-run,base:i*rise}
 })
-const bridge=flights.at(-1).end
+export const bridge=flights.at(-1).end
 export const orrery={z:-4.55,height:4.21,scale:1.19}
 // On the ground floor a full case stands beneath the centre of each
 // upper flight. Keep the landing routes at both ends of each bay clear.
@@ -66,31 +66,19 @@ export function walkHeight(x,z,y){
  if(Math.abs(eye+base-y)<.29)return eye+base
 }
 
-export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang}){
+export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,effects,paint,print,letter,obstacle,hang,finishes}){
  const ink=0x162239,brass=0xb58147,stone=0xac9781,lit=0xffe6ab
  const centre=(front+back)/2,length=front-back,mid=(inner+outer)/2
  box(ink,0,8,back-.18,wall*2,16.1,.36)
  box(ink,0,11.02,front+.18,wall*2,10.12,.36)
- const runner=paint(256,512,c=>{
-  c.fillStyle='#292432';c.fillRect(0,0,256,512)
-  for(const x of [6,11,28,32,224,228,245,250]){
-   c.fillStyle='#b68c4b';c.fillRect(x,0,1,512)
-  }
-  for(let i=0;i<16;i++){
-   for(const x of [20,236]){
-    c.save();c.translate(x,i*32+16);c.rotate(Math.PI/4)
-    c.fillStyle='#bc985c';c.fillRect(-4,-4,8,8);c.restore()
-   }
-  }
-  c.strokeStyle='#775338';c.lineWidth=1.4
-  for(const y of [128,384])for(let k=0;k<8;k++){
-   c.save();c.translate(128,y);c.rotate(k*Math.PI/4)
-   c.beginPath();c.moveTo(0,-85);c.lineTo(-23,-19);c.lineTo(23,-19);c.closePath();c.stroke();c.restore()
-  }
- })
+ const {coffer,runner,upholstery,tread}=finishes
  const signs=Array.from({length:levels},(_,i)=>paint(256,128,c=>{
   c.fillStyle='#142235';c.fillRect(0,0,256,128)
-  c.strokeStyle='#d8ae68';c.lineWidth=5;c.strokeRect(6,6,244,116)
+  c.strokeStyle='#d8ae68';c.lineWidth=4;c.strokeRect(6,6,244,116)
+  c.lineWidth=1.5;c.strokeRect(12,12,232,104)
+  for(const x of [14,242])for(const y of [14,114]){
+   c.beginPath();c.arc(x,y,10,0,Math.PI*2);c.stroke()
+  }
   letter(c,'FLOOR  '+(i+1),128,68,41,216)
  }))
  // Bake contact and lamplight once for the whole row of tables.
@@ -126,7 +114,10 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
   for(let i=0;i<=count;i++){
    const t=i/count,end=i===0||i===count,w=end ? .115 : .032
    box(end?wood:brass,x+dx*t,y+dy*t+.49,z+dz*t,w,.99,w)
-   if(end)shape(ball,gold,x+dx*t,y+dy*t+1.04,z+dz*t,.126,.138,.126)
+   if(end){
+    box(gold,x+dx*t,y+dy*t+.92,z+dz*t,.137,.044,.137)
+    shape(ball,gold,x+dx*t,y+dy*t+1.08,z+dz*t,.138,.209,.138)
+   }
    else if(i%3===0){
     box(gold,x+dx*t,y+dy*t+.49,z+dz*t,dx ? .14 : .047,.14,dx ? .047 : .14,dx?0:Math.PI/4,0,dx?Math.PI/4:0)
    }
@@ -134,10 +125,37 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
   for(const [h,w,color] of [[.13,.057,brass],[.86,.036,gold],[.98,.107,wood],[1.04,.021,gold]])
    box(color,x+dx/2,y+h+dy/2,z+dz/2,dx?len:w,w,dx?w:Math.hypot(len,dy),slope)
  }
+ const parquet=paint(256,256,(c,w,h)=>{
+  const tones=['#283245','#282f42','#303848','#252e42']
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+   c.fillStyle=tones[(i+3*j)%4];c.fillRect(i*64,j*64,64,64)
+   c.strokeStyle='#151b2a';c.strokeRect(i*64,j*64,64,64)
+  }
+  for(let i=0;i<2400;i++){
+   c.fillStyle=i%2?'#e6d7ce0c':'#05071215'
+   c.fillRect((i*53)%w,(i*43+Math.sin(i)*29)%h,1,23)
+  }
+  c.lineWidth=1.5;c.strokeStyle='#73513b';c.strokeRect(4,4,248,248)
+  for(const x of [10,246])for(const y of [10,246]){
+   c.save();c.translate(x,y);c.rotate(Math.PI/4)
+   c.fillStyle='#ba894e';c.fillRect(-5,-5,10,10);c.restore()
+  }
+ })
+ function tiles(map,x,z,w,d,y,down){
+  const nx=Math.max(1,Math.round(w/2.4)),nz=Math.max(1,Math.round(d/2.4))
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+   // Put the opaque gallery surfaces into depth before the lit joinery.
+   // The coffer shadows and parquet joints are already in the artwork.
+   const tile=print(room,map,w/nx,d/nz,x+w*((i+.5)/nx-.5),y,z+d*((j+.5)/nz-.5),0,down?Math.PI/2:-Math.PI/2)
+   tile.material.color.setScalar(down ? .22 : .47)
+   tile.renderOrder=-2
+  }
+ }
  function deck(x,z,w,d,y){
   if(d<.001)return
   box(wood,x,y-.16,z,w,.31,d)
-  box(ink,x,y-.022,z,w,.044,d)
+  tiles(parquet,x,z,w,d,y,false)
+  tiles(coffer,x,z,w,d,y-.322,true)
   box(gold,x,y-.085,z,w+.022,.038,d+.022)
  }
  for(let f=1;f<levels;f++){
@@ -151,6 +169,7 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
   box(ink,s*(wall+.13),8,centre,.26,16.1,length+.24)
   box(wood,s*(wall+1.81)/2,3,front+.14,wall-1.81,6,.28)
   box(ink,s*11.83,16.05,centre,9.62,.25,length)
+  tiles(coffer,s*11.83,centre,9.62,length,15.91,true)
   for(const x of [7.18,11.85,16.43])box(wood,s*x,15.78,centre,.23,.39,length)
   for(const z of [front,...desks,back]){
    box(wood,s*11.83,15.76,z,9.63,.31,.27)
@@ -191,7 +210,9 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
     // Sconces face the nave clear of the stair handrail.
     box(brass,x-s*.32,y+2.4,z,.27,.1,.21)
     cyl(lit,x-s*.413,y+2.65,z,.17,.43,.17)
-    cyl(gold,x-s*.413,y+2.89,z,.23,.055,.23)
+    for(const dz of [-.086,.086])box(brass,x-s*.448,y+2.65,z+dz,.024,.44,.024)
+    for(const h of [2.44,2.87])cyl(gold,x-s*.413,y+h,z,.235,.051,.235)
+    shape(ball,brass,x-s*.413,y+2.915,z,.128,.149,.128)
     flare(effects,x-s*.5,y+2.65,z,1.85)
    }
    for(const x of [8.08,12.79,16.26]){
@@ -199,7 +220,8 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
     box(gold,s*x,y+3.57,centre,.06,.025,length)
    }
    for(const z of rows){
-    print(room,runner,2.53,6.73,s*8.06,y+.031,z,0,-Math.PI/2)
+    const rug=print(room,runner,2.53,6.8,s*8.06,y+.031,z,0,-Math.PI/2)
+    rug.material.color.setScalar(.5);rug.renderOrder=-3
     for(const x of [12.4,12.47,15.9])box(brass,s*x,y+.023,z,.026,.01,6.8)
    }
    // Shared oak tables, green leather writing pads, brass reading lamps.
@@ -222,17 +244,23 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
      const chair=x-s*.94
      box(wood,chair,y+.46,z+dz*.59,.56,.12,.58)
      box(0x632538,chair,y+.54,z+dz*.59,.52,.066,.54)
-     box(wood,chair-s*.24,y+.78,z+dz*.59,.09,.65,.55)
+     const spine=chair-s*.24
+     box(wood,spine,y+.90,z+dz*.59,.09,.43,.55)
+     print(room,upholstery,.46,.39,spine-s*.051,y+.90,z+dz*.59,-s*Math.PI/2,0,true)
      box(brass,chair-s*.24,y+1.12,z+dz*.59,.1,.04,.56)
-     for(const k of [-1,1])box(wood,chair,y+.21,z+dz*.59+k*.22,.45,.42,.07)
+     for(const k of [-1,1]){
+      const along=z+dz*.59+k*.23
+      box(wood,chair+s*.21,y+.21,along,.071,.42,.07)
+      box(wood,spine,y+.58,along,.076,1.16,.074)
+      shape(ball,brass,spine,y+1.165,along,.091,.107,.091)
+     }
     }
     cyl(brass,x,y+.883,z,.34,.072,.34)
     cyl(gold,x,y+1.21,z,.045,.62,.045)
     cyl(lit,x,y+1.45,z,.43,.14,.43)
-    cyl(0x1c5544,x,y+1.58,z,.48,.22,.48)
-    cyl(0x153d30,x,y+1.715,z,.39,.063,.39)
+    shape(finishes.shade,0x1a715b,x,y+1.47,z,1,1,1)
     shape(ball,brass,x,y+1.76,z,.13,.135,.13)
-    for(const h of [1.47,1.69])cyl(gold,x,y+h,z,.49,.033,.49)
+    for(const [h,d] of [[.95,.144],[1.46,.51],[1.68,.32]])cyl(gold,x,y+h,z,d,.035,d)
     flare(effects,x,y+1.42,z,1.57)
    }
    const entry=f?flights[f-1].end-1.15:5.68
@@ -240,15 +268,18 @@ export function galleries({room,box,cyl,ball,shape,wood,gold,dark,ivory,flare,ef
    box(wood,s*mid,y+3.32,entry-.047,1.24,.66,.078)
    for(const dx of [-.45,.45])cyl(gold,s*mid+dx,y+3.8,entry-.03,.023,.47,.023)
    if(f===levels-1)continue
-   const {start}=flights[f],dz=run/steps,dy=rise/steps
+   const {start}=flights[f],dz=run/steps,dy=rise/steps,cap=.084,nosing=.015
    if(f)hang(s*inner,y+rise*.67+.94,start-run*.67,-s*Math.PI/2,rise/run)
    for(let j=0;j<steps;j++){
     const h=dy*(j+1),z=start-(j+.5)*dz
     obstacle(s*mid,y,z,outer-inner,h,dz)
-    box(wood,s*mid,y+h/2,z,outer-inner,h,dz+.002)
-    box(stone,s*mid,y+h-.042,z,outer-inner+.035,.084,dz+.03)
+    // Seat the stone on top of the wood. Only the front lip overhangs
+    // the riser, and the last tread meets the landing without overlap.
+    const support=h-cap,width=outer-inner+(j===steps-1?0:.035)
+    box(wood,s*mid,y+support/2,z,outer-inner,support,dz)
+    box(stone,s*mid,y+h-cap/2,z+nosing/2,width,cap,dz+nosing)
     box(0x752436,s*mid,y+h-.082,z,1.5,dy+.01,dz+.044)
-    for(const dx of [-.67,.67])box(gold,s*mid+dx,y+h+.016,z,.041,.015,dz+.045)
+    print(room,tread,1.5,dz,s*mid,y+h+.015,z,0,-Math.PI/2,true)
     box(brass,s*mid,y+h-.035,z+dz/2+.026,1.52,.025,.024)
    }
    for(const edge of [inner,outer]){

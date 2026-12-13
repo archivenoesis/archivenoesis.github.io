@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js'
+import {compass,libraryGable} from './inlay.js'
 import {front as entry,back,wall,rise,levels,elevations,windowSize,indexWindow,entranceRose,turrets} from './levels.js'
 const pi=Math.PI,tau=pi*2
 
@@ -336,13 +337,20 @@ export function causeway({outside,own,weather,box,cyl,shape,flush,ball,rock,ston
 // Loose leaves caught in the updrafts either side of the island.
 export function loosePages({outside,own,paint}){
  const map=paint(192,256,(c,w,h)=>{
-  c.fillStyle='#fff1cd';c.fillRect(0,0,w,h)
+  const paper=c.createLinearGradient(0,0,w,h)
+  paper.addColorStop(0,'#d7b073');paper.addColorStop(.4,'#fff4d0');paper.addColorStop(1,'#e0c18a')
+  c.fillStyle=paper;c.fillRect(0,0,w,h)
   c.strokeStyle='#ae7540';c.lineWidth=3;c.strokeRect(6,6,w-12,h-12)
+  c.lineWidth=1;c.strokeRect(11,11,w-22,h-22)
+  compass(c,96,61,40,'#844731','#1c4165')
   c.fillStyle='#374567'
-  c.fillRect(67,26,58,6)
-  for(let i=0;i<17;i++){
-   const y=49+i*10
-   for(let j=0;j<(i%6===5?3:6);j++)c.fillRect(24+j*24,y,16+5*Math.sin(i*7+j*3),3)
+  for(let i=0;i<12;i++){
+   const y=114+i*9
+   for(let j=0;j<(i%6===5?3:6);j++){
+    const x=24+j*24
+    c.fillRect(x,y,15+5*Math.sin(i*7+j*3),2)
+    c.fillRect(x+3,y-2,1.5,5);c.fillRect(x+8,y-1,2,5)
+   }
   }
   c.fillRect(89,232,14,3)
  })
@@ -395,6 +403,64 @@ export function loosePages({outside,own,paint}){
 const roofProfile={
  centerZ:2,spring:16.92,radius:7.37,height:4.37,
  eave:16.46,run:7.96,rise:3.18,clockY:17.62,hands:[[-1,126],[1.04,193]]
+}
+
+// A pair of crossed, slightly bowed sprays breaks up the low-poly garden
+// beds at the lip of the island. Keep flowers out of the cached tree pass.
+export function gardenBorders({own,paint,outside,channel}){
+ let seed=34751
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ const spray=paint(384,256,(c,w,h)=>{
+  for(let i=0;i<78;i++){
+   const x=50+rnd()*284,y=39+rnd()**.76*165
+   const bend=(.5-rnd())*71
+   const color=['#338470','#42755b','#6e995b','#95ac62','#81b891'][i%5]
+   c.beginPath();c.moveTo(x+bend,h);c.quadraticCurveTo(x+bend,y+33,x,y)
+   c.lineWidth=3;c.strokeStyle='#365638';c.stroke()
+   for(let j=0;j<7;j++){
+    const t=j/7
+    c.save();c.translate(x+bend*(2*t-t*t),y+(h-y)*t)
+    c.rotate(j%2 ? .77 : -.77)
+    c.fillStyle=color;c.beginPath();c.ellipse(0,-10,4+rnd()*3,15,0,0,tau);c.fill()
+    c.fillStyle='#e2efba5a';c.fillRect(-.8,-23,1.6,21);c.restore()
+   }
+   if(i%4===0){
+    c.save();c.translate(x,y)
+    c.fillStyle=i%3?'#b192ed':'#ffe5ad'
+    for(let j=0;j<5;j++){
+     c.rotate(tau/5);c.beginPath();c.ellipse(0,-5,3.9,7,0,0,tau);c.fill()
+    }
+    c.fillStyle='#ffae40';c.beginPath();c.arc(0,0,3.6,0,tau);c.fill();c.restore()
+   }
+  }
+  c.globalCompositeOperation='source-atop'
+  const base=c.createLinearGradient(0,0,0,h)
+  base.addColorStop(0,'#183a3200');base.addColorStop(1,'#041623db')
+  c.fillStyle=base;c.fillRect(0,0,w,h)
+ })
+ const mesh=own(new T.PlaneGeometry(1,1,3,2)),{position,normal}=mesh.attributes
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i)
+  position.setZ(i,.57*x*x+.34*y*y);normal.setXYZ(i,x,.87,.49)
+ }
+ spray.anisotropy=1
+ const leaves=own(new T.MeshLambertMaterial({map:spray,alphaTest:.36,side:T.DoubleSide}))
+ const count=38
+ const bed=own(new T.InstancedMesh(mesh,leaves,count*4))
+ const stamp=new T.Object3D()
+ let n=0
+ for(const s of [-1,1])for(let i=0;i<count;i++){
+  const x=s*(3.2+(i+rnd())*16/count)
+  if(channel(x)>.82)continue
+  const z=13.65+rnd()*1.23-.93*channel(x)-Math.max(0,Math.abs(x)-17)*.44
+  stamp.position.set(x,.33+rnd()*.12,z)
+  stamp.scale.set(1.2+rnd()*.87,.78+rnd()*.6,1)
+  for(const a of [0,1.42]){
+   stamp.rotation.set(-.36,a+rnd()*.44,rnd()*.48-.24)
+   stamp.updateMatrix();bed.setMatrixAt(n++,stamp.matrix)
+  }
+ }
+ bed.count=n;bed.userData.floating=true;outside.add(bed)
 }
 
 // Oxidised sheet copper with staggered folded joints and rain streaks.
@@ -548,7 +614,7 @@ export function observatory({own,outside,paint,weather,shape,box,cyl,ball,band,r
  flush(outside)
 }
 
-export function innerRoof({room,own,paint,chart,shape,box,band,ball,wood,gold,flare,effects,glow}){
+export function innerRoof({room,own,paint,chart,moonFace,shape,box,band,ball,wood,gold,flare,effects,glow}){
  const {centerZ,spring,radius,height,eave,run,rise}=roofProfile
  const R=radius-.71,base=spring-.52,deck=eave-.51
  const join=centerZ-R-.2,front=entry-.02,half=7.05,lit=0xffe6ab
@@ -644,9 +710,12 @@ export function innerRoof({room,own,paint,chart,shape,box,band,ball,wood,gold,fl
    c.beginPath();c.arc(x,192,r+6,0,tau);c.stroke()
    c.beginPath();c.arc(x,192,r,0,tau);c.fillStyle='#ffdfa4';c.fill()
    c.save();c.clip()
+   c.globalCompositeOperation='multiply'
+   c.drawImage(moonFace.image,x-r,192-r,r*2,r*2)
+   c.globalCompositeOperation='source-over'
    if(i){
     c.beginPath();c.arc(x+Math.sign(i)*(3-Math.abs(i))*.5*r,192,r,0,tau)
-    c.fillStyle='#142343';c.fill()
+    c.fillStyle='#081a38e8';c.fill()
    }
    c.restore()
   }
@@ -655,8 +724,16 @@ export function innerRoof({room,own,paint,chart,shape,box,band,ball,wood,gold,fl
  gable.moveTo(-half,deck);gable.lineTo(-half,edge);gable.lineTo(0,ridge)
  gable.lineTo(half,edge);gable.lineTo(half,deck);gable.closePath()
  const end=own(new T.ShapeGeometry(gable))
+ // Map the existing face directly so the decoration can't fight the wall
+ // for depth. The other end retains its working clock and wooden braces.
+ const points=end.attributes.position
+ for(let i=0;i<points.count;i++){
+  end.attributes.uv.setXY(i,.5+points.getX(i)/(2*half),(points.getY(i)-deck)/(ridge-deck))
+ }
+ const engraving=paint(1536,336,(c,w,h)=>libraryGable(c,w,h,2*h*(ridge-edge)/(w*(ridge-deck))))
+ const mural=own(new T.MeshBasicMaterial({map:engraving,side:T.DoubleSide}))
  for(const z of [back,join]){
-  const wall=new T.Mesh(end,trim);wall.position.z=z;room.add(wall)
+  const wall=new T.Mesh(end,z===join?mural:trim);wall.position.z=z;room.add(wall)
  }
  const slant=half/Math.cos(angle)
  const tiles=Math.round(span/(slant*.6))
@@ -852,10 +929,26 @@ export function libraryGlass(paint){
 
 export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,band,ball,flush,gold,ivory,flare,effects,blueHaze}){
  const {pane,big}=glass,tint=new T.Color()
+ // A pair of soft strips follows each patch of transmitted light. Both
+ // start in the glass plane. Local +Z points into the room on every wall.
+ const beams=[]
+ function throughGlass(x,y,w,h,dx,drop,reach,color){
+  for(const [across,up] of [[w,0],[0,h]]){
+   // Unit plane, top edge at the aperture and bottom edge at the fade-out.
+   const matrix=new T.Matrix4().set(
+    across,-dx,-up,x+dx/2,
+    up,drop,across,y-drop/2,
+    0,-reach,0,.08+reach/2,
+    0,0,0,1
+   ).premultiply(mount.matrix)
+   beams.push({matrix,color})
+  }
+ }
  const bronze=0x967044,slate=0x484353
  const archPath=new T.QuadraticBezierCurve3(new T.Vector3(-.47,-.56,0),new T.Vector3(-.47,-.19,0),new T.Vector3(0,-.022,0))
  const half=own(new T.TubeGeometry(archPath,10,.017,4,false))
  const ring=own(new T.TorusGeometry(1,.044,6,44))
+ const bezel=own(new T.TorusGeometry(1,.044,4,22))
  // Cut the arch into tapered stones along the same curve as the glazing.
  // Centre the extrusion so mirroring a half also mirrors its bevels.
  const stones=[]
@@ -874,7 +967,7 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
  const point=(x,y)=>new T.Vector3(x/448,-y/512,0)
  tracery.add(new T.QuadraticBezierCurve3(point(13,239),point(13,183),point(102,134)))
  tracery.add(new T.QuadraticBezierCurve3(point(102,134),point(188,186),point(188,239)))
- const trellis=own(new T.TubeGeometry(tracery,12,.012,5,false))
+ const trellis=own(new T.TubeGeometry(tracery,10,.012,4,false))
  const indexArch=own(new T.TubeGeometry(new T.QuadraticBezierCurve3(
   new T.Vector3(-1,-2,0),new T.Vector3(-1,-.78,0),new T.Vector3()),10,.062,6,false))
  // Unit-width frames, grouped by wall to batch their mouldings together.
@@ -908,7 +1001,7 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
     }
    }
    const star=top-h*117/512
-   shape(ring,bronze,x,star,.074,.322,.322,1.35)
+   shape(bezel,bronze,x,star,.074,.322,.322,1.35)
    shape(band,gold,x,star,.13,.292,.292,1.9)
    box(oak,x,(star-.31+bottom)/2,.081,.106,star-.31-bottom,.143)
    cyl(gold,x,(star-.31+bottom)/2,.158,.034,star-.31-bottom,.034)
@@ -1038,6 +1131,7 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
   const plane=edge+Math.sign(edge)*(outer ? .53 : -.14)
   if(side)mount.position.x=plane
   else mount.position.z=plane
+  mount.updateMatrix()
   room.add(mount)
   const orientation=side?(outer?-side:side):1
   const span=side?entry-back:2*wall
@@ -1078,6 +1172,14 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
   }
   if(rear){
    lancet(0,indexWindow.top,indexWindow.width,indexWindow.height,big,536/896,16)
+   if(!outer){
+    // Aim through the open band above each bridge rail. The bottom of
+    // the index window is behind the first bridge, so it emits no shaft.
+    for(let f=1;f<levels-1;f++)for(const lane of [-1,0,1]){
+     throughGlass(lane*indexWindow.width*.286,(f+.64)*rise,1.05,1.01,.94,4.28,16,0x95d2ff)
+    }
+    for(const s of [-1,1])throughGlass(s*.54,indexWindow.top-.94,1.12,.72,.94,3.2,16,0xa3daff)
+   }
    for(const h of [0,levels*rise])box(trim,0,h,.065,stop*2,.32,.22)
   }
   if(front){
@@ -1095,6 +1197,10 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
    for(const r of [radius,radius+.12,radius+.27])shape(band,gold,0,y,outer ? .23 : .112,r,r,3)
    if(!outer){
     disc.material.color=tint
+    // The rose overlooks the clear central aisle between the galleries.
+    for(const lane of [-1,0,1]){
+     throughGlass(lane*radius*.49,y,radius*.61,radius*(lane?1.18:1.61),-.87,10,15,0xffd49a)
+    }
     for(const s of [-1,1])box(bronze,s*2.96,11.16,.088,.13,8.5,.19)
     for(const h of [7.15,10.4,15.94])box(trim,0,h,.049,6.2,.13,.17)
    }
@@ -1104,6 +1210,13 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
    for(const u of bay.panes){
     const x=orientation*u,{sill,width,height}=windowSize
     lancet(x,y+sill+height,width,height,pane)
+    if(!outer&&side){
+     // Match the drift of the stained-glass pattern on the marble.
+     const reach=3.15
+     for(const s of [-1,1]){
+      throughGlass(x+s*width*.213,y+sill+height*.55,width*.4,height*.46,side*.17*reach,1.42,reach,0x99cfff)
+     }
+    }
     box(trim,x,y+sill-.246,.037,width+.1,.4,.185)
     box(gold,x,y+sill-.17,.123,width,.03,.035)
     if(outer&&f){
@@ -1132,7 +1245,7 @@ export function clerestory({room,outer=false,glass,rose,own,print,shape,cyl,box,
   flush(mount)
  }
  if(!outer)flare(effects,0,10.98,back+.61,6.8,blueHaze)
- return {tint,pane}
+ return {tint,pane,beams}
 }
 
 // Bake the fine twigs once. Crossed silhouettes and layered crowns give

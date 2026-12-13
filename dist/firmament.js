@@ -166,6 +166,66 @@ export function lunarSurface(paint){
  return map
 }
 
+// The dome and the turning atlas use the same constellations.
+const figures=[
+ [[-174,-88],[-110,-8],[-45,27],[43,15],[88,88],[176,37],[127,-57],[43,15]],
+ [[-176,42],[-104,-74],[-22,19],[94,-48],[164,72]],
+ [[-144,-86],[-22,-18],[8,0],[35,14],[111,116],null,[-22,-18],[108,-112],null,[35,14],[-84,111]],
+ [[-137,76],[-77,44],[19,7],[154,-96],null,[-64,-114],[19,7],[79,77],[103,122]],
+ [[-156,-63],[-68,17],[-20,92],[108,51],[59,-30],[-68,17]],
+ [[-167,-41],[-105,55],[-32,90],[37,79],[109,20],[147,-79]]
+]
+
+// The equatorial scale is broken into 24 hours. The figures lie on
+// either side of the ecliptic, clear of the pinched areas near the poles.
+export function globeSurface(paint,stars){
+ const rnd=random(1665)
+ const map=paint(768,384,(c,w,h)=>{
+  const enamel=c.createLinearGradient(0,0,0,h)
+  for(const [t,col] of [[0,'#bcffff'],[.2,'#2c86b6'],[.53,'#123b7b'],[.8,'#1f719c'],[1,'#acf7ff']])enamel.addColorStop(t,col)
+  c.fillStyle=enamel;c.fillRect(0,0,w,h)
+  c.save();c.globalCompositeOperation='screen'
+  c.drawImage(stars.image,0,0,w,h*.66)
+  c.translate(0,h);c.scale(1,-1);c.drawImage(stars.image,0,0,w,h*.66);c.restore()
+  for(let i=0;i<1900;i++){
+   c.fillStyle=i%7?'#acdeff7c':'#ffffe4'
+   c.fillRect(rnd()*w,rnd()*h,1,1)
+  }
+  c.fillStyle='#89cdf78a'
+  for(let x=0;x<w;x+=32)c.fillRect(x,0,1,h)
+  for(let y=32;y<h;y+=32)c.fillRect(0,y,w,1)
+  for(let i=0;i<12;i++){
+   c.save()
+   c.translate(64+(i%6)*128,i<6?113:271)
+   const points=figures[(i+(i<6?0:3))%6]
+   let start=true
+   c.beginPath()
+   for(const p of points){
+    if(!p){start=true;continue}
+    if(start)c.moveTo(p[0]*.29,p[1]*.28)
+    else c.lineTo(p[0]*.29,p[1]*.28)
+    start=false
+   }
+   c.strokeStyle='#ffe297';c.lineWidth=1.6;c.stroke()
+   for(const p of points)if(p){
+    const x=p[0]*.29,y=p[1]*.28,r=1.8+rnd()*2
+    halo(c,x,y,r*4,'#7adfff')
+    c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle='#fff5cd';c.fill()
+   }
+   c.restore()
+  }
+  for(const offset of [-4,4]){
+   c.beginPath()
+   for(let x=0;x<=w;x+=2)c.lineTo(x,h/2+offset+45*Math.sin(tau*x/w))
+   c.strokeStyle='#f6c375';c.lineWidth=1.4;c.stroke()
+  }
+  for(const y of [31,187,197,353]){c.fillStyle='#ffdc83';c.fillRect(0,y,w,1.6)}
+  for(let j=0;j<192;j++)c.fillRect(j*4,187,1.4,j%8?3:10)
+ })
+ map.wrapS=T.RepeatWrapping
+ return map
+}
+
 // A plan projection puts the sun directly beneath the rooftop lantern.
 // The eight sectors align with the copper seams on the other side.
 export function domeChart(paint,stars){
@@ -225,14 +285,6 @@ export function domeChart(paint,stars){
    c.restore()
   }
   // Each side panel has a different constellation picked out in gold leaf.
-  const figures=[
-   [[-174,-88],[-110,-8],[-45,27],[43,15],[88,88],[176,37],[127,-57],[43,15]],
-   [[-176,42],[-104,-74],[-22,19],[94,-48],[164,72]],
-   [[-144,-86],[-22,-18],[8,0],[35,14],[111,116],null,[-22,-18],[108,-112],null,[35,14],[-84,111]],
-   [[-137,76],[-77,44],[19,7],[154,-96],null,[-64,-114],[19,7],[79,77],[103,122]],
-   [[-156,-63],[-68,17],[-20,92],[108,51],[59,-30],[-68,17]],
-   [[-167,-41],[-105,55],[-32,90],[37,79],[109,20],[147,-79]]
-  ]
   c.save();c.scale(1.57,1.57);roundel(0);c.restore()
   let index=0
   for(let j=0;j<8;j++){
