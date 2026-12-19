@@ -104,6 +104,17 @@ const ownerURL = 'https://archivenoesis-owner.YOUR-SUBDOMAIN.workers.dev'
 4. Try **+ Add link** to add an independent HTTPS resource with its own title, code, category and cover. Set a custom destination on a discovered course to change where its main card opens. Its separate Source link still leads to the repo.
 5. Use **History** to load one of the last 30 catalog commits as a draft. Review and publish it to restore those overrides. This does not roll back source files, uploaded images, or GitHub repository discovery.
 
+## Set up private links
+
+1. Open the [owner dashboard](https://archivenoesis-owner.archivenoesis-library.workers.dev/admin.html) and sign in with GitHub. Select **Private links** beside History. This opens a separate owner page. The public **+ Add link** button still saves to GitHub.
+2. Set and confirm a unique shared password of 12 to 256 characters. Share it privately with readers. Until you set it, the collection stays locked. You can replace it from **Change shared password** without knowing the old one.
+3. Enter a title, an HTTPS destination and an optional description. Choose **Add private link**. Edits and removals take effect for new unlocks immediately, without publishing the public catalog. A conflict means another change was saved first. Reload and review the collection.
+4. Readers select **Private** in Lite or **Private links** in the Full directory. After unlocking, use **Lock now** on shared devices. The reader list clears on refresh, when leaving, or after 15 minutes. Open tabs and copied destinations remain usable. Password changes apply to future unlocks.
+
+Only the list is protected. Put access controls on sensitive destinations too. Hiding or removing a previously published URL cannot erase GitHub history. Do not paste passwords into links.
+
+Private titles, descriptions, URLs and a salted password verifier are stored in a SQLite-backed Durable Object on the owner Worker. Keep the Worker name, existing migration and PRIVATE_LINKS binding when redeploying. PRIVATE_LIMIT throttles unlock attempts. Never copy private content to dist, the public catalog, demo data or commits. Run `node backend/test.mjs`, `node test-private.mjs` and `node test-owner.mjs` before deploying. The browser tests use Chrome and playwright-core.
+
 ## Choose a category and 3D bookshelf
 
 1. Open a subject and choose **Category** or select **+ New category** and enter a name. Select **Apply to draft** to make that name available to other subjects. A custom category stays in the menu while a subject or link uses it.

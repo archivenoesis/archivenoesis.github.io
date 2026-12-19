@@ -87,3 +87,44 @@ const cover=await worker.fetch(new Request(origin+'/api/cover',{method:'POST',he
 assert.equal(cover.status,200)
 assert.match((await cover.json()).path,/^covers\/[a-f0-9]{64}\.webp$/)
 console.log('Mock WebP upload passed.')
+
+// Test the Worker boundary with an isolated, in-memory private collection.
+const {PrivateLinks}=await import('./private-links.mjs')
+const memory=new Map()
+const storage={get:k=>structuredClone(memory.get(k)),put:(k,v)=>memory.set(k,structuredClone(v)),transaction:fn=>fn(storage)}
+const shelf=new PrivateLinks({storage})
+env.PRIVATE_LINKS={idFromName:s=>s,get:()=>({fetch:(url,init)=>shelf.fetch(new Request(url,init))})}
+env.PRIVATE_LIMIT={limit:()=>({success:true})}
+const privateAPI=(data,reader=false,csrf=session.csrf,site=origin)=>{
+ const body=JSON.stringify(data)
+ const headers={Origin:site,'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body))}
+ if(!reader){headers.Cookie=cookie;headers['X-CSRF']=csrf}
+ return worker.fetch(new Request(origin+'/api/private'+(reader?'/unlock':''),{method:'POST',body,headers}),env)
+}
+const password=crypto.randomUUID()
+const link={action:'add',title:'Example',url:'https://example.org/lesson',description:'Unit 1',revision:1}
+assert.equal((await run('/api/private')).status,401)
+assert.equal((await run('/api/private/unlock')).status,405)
+assert.equal((await privateAPI({password},true)).status,403)
+assert.equal((await privateAPI(link,false,'wrong')).status,403)
+assert.equal((await privateAPI(link,false,session.csrf,'https://example.com')).status,403)
+assert.equal((await privateAPI({action:'password',revision:0,password:'short'})).status,400)
+const setup=await privateAPI({action:'password',revision:0,password})
+assert.deepEqual(await setup.json(),{revision:1,configured:true,links:[]})
+assert.equal((await privateAPI({...link,url:'http://example.org'})).status,400)
+const added=await (await privateAPI(link)).json()
+assert.equal(added.links.length,1)
+assert.equal((await privateAPI(link)).status,409)
+const privateId=added.links[0].id
+const edit={...link,id:privateId,action:'edit',title:'Changed',revision:2}
+assert.equal((await privateAPI(edit)).status,200)
+assert.equal((await privateAPI({password:crypto.randomUUID()},true)).status,401)
+const unlocked=await privateAPI({password},true)
+assert.equal(unlocked.headers.get('Cache-Control'),'no-store')
+assert.deepEqual(await unlocked.json(),{links:[{id:privateId,title:'Changed',url:link.url,description:link.description}]})
+assert.equal((await privateAPI({action:'password',revision:3,password:crypto.randomUUID()})).status,200)
+assert.equal((await privateAPI({password},true)).status,401)
+assert.deepEqual((await (await privateAPI({action:'remove',revision:4,id:privateId})).json()).links,[])
+env.PRIVATE_LIMIT.limit=()=>({success:false})
+assert.equal((await privateAPI({password},true)).status,429)
+console.log('Private links, owner checks, revision conflicts, password rotation, locking and throttling passed.')

@@ -303,6 +303,7 @@ async function start(local){
   const data=await api('catalog');entries=data.entries;sha=data.sha
   if(!Array.isArray(entries)||!sha||!csrf)throw Error('The owner session or GitHub catalog is incomplete. Retry owner access.')
   $('who').textContent='LIVE CATALOG · GITHUB'
+  $('managePrivate').hidden=false
   $('logout').hidden=false;$('site').href='https://archivenoesis.github.io/'
  }
  try{rows=await discover()}catch{rows=get('catalog.v2',null)?.data?baseRows(get('catalog.v2').data):defaults;warning=' GitHub discovery unavailable. Showing cached or built-in courses.'}

@@ -15,6 +15,11 @@ header{border-bottom:1px solid var(--line)}
 .brand svg,.label,em{color:var(--blue)}
 nav{gap:32px;align-self:stretch}
 nav button{position:relative;height:100%;font-weight:600;font-size:.94rem}
+#privateLinks{font-weight:600;font-size:.94rem}
+#privateLinks i{color:var(--blue)}
+#panel .directory-title .private-entry{justify-content:center;color:#f2d49d;text-decoration:underline;text-underline-offset:4px;font-size:16px;padding-top:9px}
+@media(max-width:1000px){#privateLinks{gap:5px}.bar nav{gap:14px}}
+@media(max-width:420px){.bar nav{gap:0;justify-content:space-between}.bar nav button,#privateLinks{font-size:.86rem;gap:4px}}
 nav button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--blue)}
 #total:empty{display:none}
 .options{gap:24px;font-size:.9rem;font-weight:500}

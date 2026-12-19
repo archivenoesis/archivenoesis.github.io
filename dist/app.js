@@ -1,5 +1,6 @@
 const $=s=>document.getElementById(s)
 const paths={
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
  orbit:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM4 12C-5 22 10 17 17 12S23 4 19 5M12 7v4m-2-2h4',
  library:'M4 4v16M8 4v16M12 6v14M16 4l5 15',
  mark:'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z',
@@ -144,7 +145,10 @@ function refresh(){
  else render()
 }
 
-if(ownerURL&&safeLink(ownerURL))$('owner').href=new URL('/admin.html',ownerURL).href
+if(ownerURL&&safeLink(ownerURL)){
+ $('owner').href=new URL('/admin.html',ownerURL).href
+ $('privateLinks').href=new URL('/private.html',ownerURL).href
+}
 if(demo){
  catalog=get('owner-demo',[])
  $('notice').textContent='Local preview • Changes on this device only'

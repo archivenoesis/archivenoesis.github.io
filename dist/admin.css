@@ -1,4 +1,5 @@
 [hidden]{display:none!important}
+#managePrivate{font-size:.92rem;font-weight:600;color:var(--blue);padding:11px 6px}
 .wrap{width:min(94%,1380px)}
 button,.primary,#uploadLabel{border:1px solid #ced6e7;border-radius:9px;background:white;font-size:.92rem;font-weight:600;padding:11px 14px;min-height:42px;justify-content:center;cursor:pointer}
 .primary{background:var(--blue);color:white;border-color:var(--blue)}

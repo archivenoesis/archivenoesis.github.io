@@ -76,6 +76,8 @@ Use the same world direction for the visible disc, the directional light, shadow
 
 ## Verification before handoff
 
+Private links use the Worker origin and a separate SQLite-backed Durable Object. Keep dist/private.html, private.js and private.css free of live data. The owner dashboard uses #manage and existing server-side owner and CSRF checks. Never merge private records into library.json, public history, search, Saved or demo storage. See SETUP.md for operations. Run node test-private.mjs for desktop and mobile reader and owner checks alongside backend/test.mjs, test-owner.mjs and relevant Full tests.
+
 Run the checks relevant to the change. From the project root, the existing backend test command is `node backend/test.mjs`. It uses simulated GitHub responses. A Worker packaging check is `npx wrangler@4 deploy --dry-run`. Report live OAuth or deployment as verified only when actually tested.
 
 For the Full mode milestone, verify the following on desktop and mobile where available.

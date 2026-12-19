@@ -348,6 +348,10 @@ export function enter(api){
   show('directory')
   const crest=node(content,'div','directory-title')
   node(crest,'h2','','Directory').id='panelTitle'
+  const privateEntry=node(crest,'a','private-entry','Private links ↗')
+  privateEntry.href=$('privateLinks').href
+  privateEntry.target='_blank'
+  privateEntry.rel='noopener noreferrer'
   node(crest,'p','',orbiting?'Choose a shelf or floor, then open the doors.':'Select a shelf for side A or choose B for the reverse.')
   const nav=node(content,'div','floor-nav')
   if(sections.length>bays.length){

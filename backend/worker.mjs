@@ -1,4 +1,5 @@
 import {reserveShelf} from '../dist/shelves.js'
+export {PrivateLinks} from './private-links.mjs'
 
 const api='https://api.github.com', repo='/repos/archivenoesis/archivenoesis.github.io'
 const site='dist/', file=site+'library.json'
@@ -101,6 +102,26 @@ async function route(req,env){
  if(!ready)return p==='/api/session'?json({ready:false}):json({error:'Worker setup incomplete.'},503)
  const session=await read(req,env,'owner')
  const owner=session?.id===env.OWNER_ID&&session.origin===origin
+ const unlock=p==='/api/private/unlock'
+ if(unlock||p==='/api/private'){
+  if(!unlock&&!owner)fail(401,'Sign in to the owner dashboard again.')
+  if(method!=='POST'&&(method!=='GET'||unlock))fail(405,'Method unavailable.')
+  if(!env.PRIVATE_LINKS||!env.PRIVATE_LIMIT)fail(503,'Private links are unavailable.')
+  if(method==='POST'){
+   if(req.headers.get('Origin')!==origin||(!unlock&&req.headers.get('X-CSRF')!==session.csrf))
+    fail(403,'Request verification failed. Reload the page.')
+   if(req.headers.get('Content-Type')?.split(';')[0]!=='application/json')fail(415,'Use JSON.')
+   const size=Number(req.headers.get('Content-Length'))
+   if(!size||size>(unlock?4096:16384))fail(413,'Request too large or missing size.')
+   if(unlock){
+    const {success}=await env.PRIVATE_LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})
+    if(!success)fail(429,'Too many attempts. Try again in a minute.')
+   }
+  }
+  const store=env.PRIVATE_LINKS.get(env.PRIVATE_LINKS.idFromName('archive'))
+  const result=await store.fetch('https://private.internal'+p,{method,body:method==='POST'?await req.text():undefined})
+  return new Response(result.body,{status:result.status,headers:{...headers,'Content-Type':'application/json'}})
+ }
  if(p==='/api/session'&&method==='GET')return json({ready:true,owner,csrf:owner?session.csrf:null})
  const callback=origin+'/auth/callback'
  if(p==='/auth/login'&&method==='GET'){
